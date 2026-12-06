@@ -1,0 +1,7 @@
+/vendor/
+/composer.phar
+/.env
+/.env.*
+!/.env.example
+/uploads/pets/*
+!/uploads/pets/.gitkeep

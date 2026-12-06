@@ -1,0 +1,246 @@
+<?php
+mysqli_report(MYSQLI_REPORT_OFF);
+$host = "localhost";
+$user = "root";
+$password = "";
+$dbname = "user_db";
+
+$serverConn = new mysqli($host, $user, $password);
+
+if ($serverConn->connect_error) {
+    die("Connection failed. Please start MySQL in XAMPP, then refresh the page.");
+}
+
+$serverConn->set_charset("utf8mb4");
+$serverConn->query("CREATE DATABASE IF NOT EXISTS `$dbname` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+$serverConn->close();
+
+$conn = new mysqli($host, $user, $password, $dbname);
+
+if ($conn->connect_error) {
+    die("Database connection failed. Please start MySQL in XAMPP, then refresh the page.");
+}
+
+$conn->set_charset("utf8mb4");
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+function ensureColumn(mysqli $conn, string $table, string $column, string $definition): void
+{
+    $safeTable = $conn->real_escape_string($table);
+    $safeColumn = $conn->real_escape_string($column);
+    $columnResult = $conn->query("SHOW COLUMNS FROM `{$safeTable}` LIKE '{$safeColumn}'");
+    if ($columnResult && $columnResult->num_rows === 0) {
+        $conn->query("ALTER TABLE `{$safeTable}` ADD COLUMN {$definition}");
+    }
+}
+
+function initializePetPointTables(mysqli $conn): void
+{
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS users (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(150) NOT NULL,
+            email VARCHAR(150) NOT NULL UNIQUE,
+            password VARCHAR(255) NOT NULL,
+            role VARCHAR(20) NOT NULL DEFAULT 'USER',
+            phone VARCHAR(30) NULL,
+            address TEXT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+
+    ensureColumn($conn, 'users', 'created_at', "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+    ensureColumn($conn, 'users', 'phone', "phone VARCHAR(30) NULL AFTER role");
+    ensureColumn($conn, 'users', 'address', "address TEXT NULL AFTER phone");
+    ensureColumn($conn, 'users', 'email_verified', "email_verified TINYINT(1) NOT NULL DEFAULT 1 AFTER address");
+    $conn->query("ALTER TABLE users MODIFY COLUMN role VARCHAR(20) NOT NULL DEFAULT 'USER'");
+    $conn->query("UPDATE users SET role = UPPER(role)");
+
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS pets (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            type VARCHAR(50) NOT NULL,
+            breed VARCHAR(100) NOT NULL,
+            gender VARCHAR(20) NOT NULL DEFAULT 'Unknown',
+            age VARCHAR(50) NOT NULL,
+            size VARCHAR(20) NOT NULL,
+            image_url TEXT NOT NULL,
+            status VARCHAR(30) NOT NULL DEFAULT 'Available',
+            health TEXT NOT NULL,
+            backstory TEXT NOT NULL,
+            pet_condition TEXT NOT NULL,
+            temperament TEXT NULL,
+            compatibility TEXT NULL,
+            spayed_neutered VARCHAR(20) NOT NULL DEFAULT 'Unknown',
+            special_needs TEXT NULL,
+            intake_date DATE NULL,
+            vaccinated TINYINT(1) NOT NULL DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+
+    ensureColumn($conn, 'pets', 'gender', "gender VARCHAR(20) NOT NULL DEFAULT 'Unknown' AFTER breed");
+    ensureColumn($conn, 'pets', 'temperament', "temperament TEXT NULL AFTER pet_condition");
+    ensureColumn($conn, 'pets', 'compatibility', "compatibility TEXT NULL AFTER temperament");
+    ensureColumn($conn, 'pets', 'spayed_neutered', "spayed_neutered VARCHAR(20) NOT NULL DEFAULT 'Unknown' AFTER compatibility");
+    ensureColumn($conn, 'pets', 'special_needs', "special_needs TEXT NULL AFTER spayed_neutered");
+    ensureColumn($conn, 'pets', 'intake_date', "intake_date DATE NULL AFTER special_needs");
+
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS adoption_applications (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            pet_id INT NOT NULL,
+            user_email VARCHAR(150) NOT NULL,
+            user_name VARCHAR(150) NOT NULL,
+            phone VARCHAR(30) NOT NULL,
+            address TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            home_type VARCHAR(80) NOT NULL,
+            has_pets VARCHAR(20) NOT NULL,
+            applicant_age TINYINT UNSIGNED NULL,
+            housing_status VARCHAR(30) NULL,
+            landlord_permission VARCHAR(20) NULL,
+            household_details TEXT NULL,
+            pet_experience TEXT NULL,
+            care_plan TEXT NULL,
+            terms_accepted TINYINT(1) NOT NULL DEFAULT 0,
+            privacy_consent TINYINT(1) NOT NULL DEFAULT 0,
+            status VARCHAR(30) NOT NULL DEFAULT 'Pending',
+            admin_notes TEXT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+        )
+    ");
+
+    ensureColumn($conn, 'adoption_applications', 'admin_notes', "admin_notes TEXT NULL AFTER status");
+    ensureColumn($conn, 'adoption_applications', 'created_at', "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+    ensureColumn($conn, 'adoption_applications', 'applicant_age', "applicant_age TINYINT UNSIGNED NULL AFTER has_pets");
+    ensureColumn($conn, 'adoption_applications', 'housing_status', "housing_status VARCHAR(30) NULL AFTER applicant_age");
+    ensureColumn($conn, 'adoption_applications', 'landlord_permission', "landlord_permission VARCHAR(20) NULL AFTER housing_status");
+    ensureColumn($conn, 'adoption_applications', 'household_details', "household_details TEXT NULL AFTER landlord_permission");
+    ensureColumn($conn, 'adoption_applications', 'pet_experience', "pet_experience TEXT NULL AFTER household_details");
+    ensureColumn($conn, 'adoption_applications', 'care_plan', "care_plan TEXT NULL AFTER pet_experience");
+    ensureColumn($conn, 'adoption_applications', 'terms_accepted', "terms_accepted TINYINT(1) NOT NULL DEFAULT 0 AFTER care_plan");
+    ensureColumn($conn, 'adoption_applications', 'privacy_consent', "privacy_consent TINYINT(1) NOT NULL DEFAULT 0 AFTER terms_accepted");
+
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS application_status_history (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            application_id INT NOT NULL,
+            status VARCHAR(30) NOT NULL,
+            notes TEXT NULL,
+            changed_by VARCHAR(150) NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (application_id) REFERENCES adoption_applications(id) ON DELETE CASCADE
+        )
+    ");
+
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS password_reset_tokens (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT UNSIGNED NOT NULL,
+            token_hash CHAR(64) NOT NULL UNIQUE,
+            expires_at DATETIME NOT NULL,
+            used_at DATETIME NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_reset_user (user_id),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    ");
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS email_verification_tokens (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT UNSIGNED NOT NULL,
+            token_hash VARCHAR(255) NOT NULL UNIQUE,
+            expires_at DATETIME NOT NULL,
+            used_at DATETIME NULL,
+            attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_verification_user (user_id),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    ");
+    $conn->query("ALTER TABLE email_verification_tokens MODIFY token_hash VARCHAR(255) NOT NULL");
+    ensureColumn($conn, 'email_verification_tokens', 'attempts', "attempts TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER used_at");
+
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS favorites (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_email VARCHAR(150) NOT NULL,
+            pet_id INT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_user_pet (user_email, pet_id),
+            FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+        )
+    ");
+
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS user_pet_interactions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_email VARCHAR(150) NOT NULL,
+            pet_id INT NOT NULL,
+            interaction_type VARCHAR(30) NOT NULL,
+            points INT NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_interaction_user (user_email),
+            INDEX idx_interaction_pet (pet_id),
+            FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+        )
+    ");
+
+
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS admin_activity_log (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            admin_email VARCHAR(150) NOT NULL,
+            action VARCHAR(100) NOT NULL,
+            details TEXT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+
+    $adminEmail = getenv('PETPOINT_ADMIN_EMAIL') ?: '';
+    $adminPassword = getenv('PETPOINT_ADMIN_PASSWORD') ?: '';
+    if ($adminEmail !== '' && $adminPassword !== '') {
+        $adminCheck = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+        $adminCheck->bind_param("s", $adminEmail);
+        $adminCheck->execute();
+        $adminExists = $adminCheck->get_result()->fetch_assoc();
+    } else {
+        $adminExists = true;
+    }
+    if (!$adminExists) {
+        $adminName = 'PetPoint Admin';
+        $adminPasswordHash = password_hash($adminPassword, PASSWORD_DEFAULT);
+        $adminRole = 'ADMIN';
+        $adminInsert = $conn->prepare("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)");
+        $adminInsert->bind_param("ssss", $adminName, $adminEmail, $adminPasswordHash, $adminRole);
+        $adminInsert->execute();
+    }
+
+    $count = $conn->query("SELECT COUNT(*) AS total FROM pets");
+    $total = $count ? (int) $count->fetch_assoc()['total'] : 0;
+
+    if ($total === 0) {
+        $stmt = $conn->prepare("
+            INSERT INTO pets
+                (name, type, breed, gender, age, size, image_url, status, health, backstory, pet_condition, vaccinated)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+
+        $samplePets = [
+            ['Bantay', 'Dog', 'Beagle', 'Male', '2 Years Old', 'Medium', 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=500', 'Available', 'Healthy, active, and eating well.', 'Bantay was rescued near a market and quickly became friendly with volunteers.', 'Good with people, playful, and needs daily walks.', 1],
+            ['Muning', 'Cat', 'Persian Cat', 'Female', '1 Year Old', 'Small', 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=500', 'Available', 'Healthy coat, normal appetite, no known illness.', 'Muning was surrendered by a family that could no longer care for her.', 'Calm indoor cat, prefers quiet spaces.', 1],
+            ['Browny', 'Dog', 'Golden Retriever', 'Male', '3 Years Old', 'Large', 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=500', 'Pending', 'Recovering well after basic treatment.', 'Browny was found wandering and has adjusted well to shelter care.', 'Gentle, trained with basic commands, best for a home with space.', 0],
+        ];
+
+        foreach ($samplePets as $pet) {
+            $stmt->bind_param("sssssssssssi", $pet[0], $pet[1], $pet[2], $pet[3], $pet[4], $pet[5], $pet[6], $pet[7], $pet[8], $pet[9], $pet[10], $pet[11]);
+            $stmt->execute();
+        }
+    }
+}
+
+initializePetPointTables($conn);
+?>

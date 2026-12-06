@@ -1,0 +1,429 @@
+<?php
+session_start();
+require_once 'config.php';
+require_once 'mailer.php';
+
+if (!isset($_SESSION['email'])) {
+    header("Location: index.php");
+    exit();
+}
+
+$contactEmail = "yrpotane1926lag@student.fatima.edu.ph";
+$contactNumber = "09123456789";
+$userEmail = $_SESSION['email'];
+
+function e(string $value): string
+{
+    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['track_interaction'])) {
+        $petId = (int) ($_POST['pet_id'] ?? 0);
+        $interactionType = $_POST['interaction_type'] ?? '';
+        $interactionPoints = ['view' => 1, 'favorite' => 4, 'application' => 6];
+
+        if ($petId > 0 && isset($interactionPoints[$interactionType])) {
+            $trackStmt = $conn->prepare("INSERT INTO user_pet_interactions (user_email, pet_id, interaction_type, points) VALUES (?, ?, ?, ?)");
+            $points = $interactionPoints[$interactionType];
+            $trackStmt->bind_param("sisi", $userEmail, $petId, $interactionType, $points);
+            $trackStmt->execute();
+        }
+
+        header('Content-Type: application/json');
+        echo json_encode(['ok' => true]);
+        exit();
+    }
+
+    if (isset($_POST['toggle_favorite'])) {
+        $petId = (int) $_POST['pet_id'];
+        $favoriteStmt = $conn->prepare("SELECT id FROM favorites WHERE user_email = ? AND pet_id = ?");
+        $favoriteStmt->bind_param("si", $userEmail, $petId);
+        $favoriteStmt->execute();
+        $favorite = $favoriteStmt->get_result()->fetch_assoc();
+
+        if ($favorite) {
+            $deleteFavorite = $conn->prepare("DELETE FROM favorites WHERE id = ?");
+            $deleteFavorite->bind_param("i", $favorite['id']);
+            $deleteFavorite->execute();
+            $_SESSION['flash_message'] = 'Pet removed from favorites.';
+        } else {
+            $insertFavorite = $conn->prepare("INSERT IGNORE INTO favorites (user_email, pet_id) VALUES (?, ?)");
+            $insertFavorite->bind_param("si", $userEmail, $petId);
+            $insertFavorite->execute();
+            $trackStmt = $conn->prepare("INSERT INTO user_pet_interactions (user_email, pet_id, interaction_type, points) VALUES (?, ?, 'favorite', 4)");
+            $trackStmt->bind_param("si", $userEmail, $petId);
+            $trackStmt->execute();
+            $_SESSION['flash_message'] = 'Pet added to favorites.';
+        }
+
+        header("Location: adopt.php#pets");
+        exit();
+    }
+
+    if (isset($_POST['submit_application'])) {
+        $petId = (int) $_POST['pet_id'];
+        $userName = trim($_POST['user_name']);
+        $phone = trim($_POST['phone']);
+        $address = trim($_POST['address']);
+        $reason = trim($_POST['reason']);
+        $homeType = trim($_POST['home_type']);
+        $hasPets = trim($_POST['has_pets']);
+        $applicantAge = (int) ($_POST['applicant_age'] ?? 0);
+        $housingStatus = trim($_POST['housing_status'] ?? '');
+        $landlordPermission = trim($_POST['landlord_permission'] ?? '');
+        $householdDetails = trim($_POST['household_details'] ?? '');
+        $petExperience = trim($_POST['pet_experience'] ?? '');
+        $carePlan = trim($_POST['care_plan'] ?? '');
+        $termsAccepted = isset($_POST['terms_accepted']) ? 1 : 0;
+        $privacyConsent = isset($_POST['privacy_consent']) ? 1 : 0;
+
+        if ($applicantAge < 18 || $applicantAge > 120 || $housingStatus === '' || $householdDetails === '' || $petExperience === '' || $carePlan === '' || !$termsAccepted || !$privacyConsent) {
+            $_SESSION['flash_message'] = 'Please complete every required adoption question and accept both agreements.';
+            header("Location: adopt.php#pets");
+            exit();
+        }
+
+        if ($housingStatus === 'Rent' && $landlordPermission !== 'Yes') {
+            $_SESSION['flash_message'] = 'Rental applicants need landlord permission before submitting an adoption application.';
+            header("Location: adopt.php#pets");
+            exit();
+        }
+
+        $duplicateStmt = $conn->prepare("SELECT id, status FROM adoption_applications WHERE pet_id = ? AND user_email = ? AND status IN ('Pending', 'Under Review', 'Approved') LIMIT 1");
+        $duplicateStmt->bind_param("is", $petId, $userEmail);
+        $duplicateStmt->execute();
+        $duplicate = $duplicateStmt->get_result()->fetch_assoc();
+
+        if ($duplicate) {
+            $_SESSION['flash_message'] = "You already have an active application for this pet. Current status: {$duplicate['status']}.";
+            header("Location: profile.php");
+            exit();
+        }
+
+        $stmt = $conn->prepare("
+            INSERT INTO adoption_applications
+                (pet_id, user_email, user_name, phone, address, reason, home_type, has_pets, applicant_age, housing_status, landlord_permission, household_details, pet_experience, care_plan, terms_accepted, privacy_consent)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->bind_param("isssssssisssssii", $petId, $userEmail, $userName, $phone, $address, $reason, $homeType, $hasPets, $applicantAge, $housingStatus, $landlordPermission, $householdDetails, $petExperience, $carePlan, $termsAccepted, $privacyConsent);
+        $stmt->execute();
+        $applicationId = $conn->insert_id;
+
+        $trackStmt = $conn->prepare("INSERT INTO user_pet_interactions (user_email, pet_id, interaction_type, points) VALUES (?, ?, 'application', 6)");
+        $trackStmt->bind_param("si", $userEmail, $petId);
+        $trackStmt->execute();
+
+        $historyStmt = $conn->prepare("INSERT INTO application_status_history (application_id, status, notes, changed_by) VALUES (?, 'Pending', 'Application submitted by user.', ?)");
+        $historyStmt->bind_param("is", $applicationId, $userEmail);
+        $historyStmt->execute();
+
+        $conn->query("UPDATE pets SET status = 'Pending' WHERE id = {$petId} AND status = 'Available'");
+
+        $petStmt = $conn->prepare("SELECT name, breed, type FROM pets WHERE id = ?");
+        $petStmt->bind_param("i", $petId);
+        $petStmt->execute();
+        $pet = $petStmt->get_result()->fetch_assoc();
+
+        $subject = "New PetPoint Adoption Application";
+        $message = "New adoption application\n\n"
+            . "Pet: {$pet['name']} ({$pet['type']} - {$pet['breed']})\n"
+            . "Applicant: {$userName}\n"
+            . "Email: {$userEmail}\n"
+            . "Phone: {$phone}\n"
+            . "Address: {$address}\n"
+            . "Home Type: {$homeType}\n"
+            . "Has Other Pets: {$hasPets}\n\n"
+            . "Age: {$applicantAge}\n"
+            . "Housing Status: {$housingStatus}\n"
+            . "Landlord Permission: {$landlordPermission}\n"
+            . "Household: {$householdDetails}\n"
+            . "Pet Experience: {$petExperience}\n"
+            . "Care Plan: {$carePlan}\n\n"
+            . "Reason:\n{$reason}\n";
+        sendPetPointMail($contactEmail, $subject, $message, $userEmail);
+
+        $_SESSION['flash_message'] = 'Application submitted successfully.';
+        header("Location: profile.php");
+        exit();
+    }
+}
+
+$type = $_GET['type'] ?? '';
+$breed = trim($_GET['breed'] ?? '');
+$size = $_GET['size'] ?? '';
+$gender = $_GET['gender'] ?? '';
+$vaccinated = $_GET['vaccinated'] ?? '';
+$status = $_GET['status'] ?? '';
+$search = trim($_GET['search'] ?? '');
+
+$where = [];
+$params = [];
+$paramTypes = '';
+
+if ($type !== '') { $where[] = "type = ?"; $params[] = $type; $paramTypes .= 's'; }
+if ($breed !== '') { $where[] = "breed LIKE ?"; $params[] = "%{$breed}%"; $paramTypes .= 's'; }
+if ($size !== '') { $where[] = "size = ?"; $params[] = $size; $paramTypes .= 's'; }
+if ($gender !== '') { $where[] = "gender = ?"; $params[] = $gender; $paramTypes .= 's'; }
+if ($status !== '') { $where[] = "status = ?"; $params[] = $status; $paramTypes .= 's'; }
+if ($vaccinated !== '') { $where[] = "vaccinated = ?"; $params[] = (int) $vaccinated; $paramTypes .= 'i'; }
+if ($search !== '') {
+    $where[] = "(name LIKE ? OR breed LIKE ? OR type LIKE ?)";
+    $params[] = "%{$search}%";
+    $params[] = "%{$search}%";
+    $params[] = "%{$search}%";
+    $paramTypes .= 'sss';
+}
+
+$sql = "SELECT * FROM pets";
+if ($where) { $sql .= " WHERE " . implode(" AND ", $where); }
+$sql .= " ORDER BY FIELD(status, 'Available', 'Pending', 'Adopted'), name";
+
+$petStmt = $conn->prepare($sql);
+if ($params) { $petStmt->bind_param($paramTypes, ...$params); }
+$petStmt->execute();
+$pets = $petStmt->get_result();
+$petRows = [];
+while ($pet = $pets->fetch_assoc()) {
+    if ($pet['status'] === 'Adopted') {
+        $adoptedPetRows[] = $pet;
+    } else {
+        $petRows[] = $pet;
+    }
+}
+$adoptedPetRows ??= [];
+
+$favoriteRows = [];
+$favoriteStmt = $conn->prepare("SELECT pet_id FROM favorites WHERE user_email = ?");
+$favoriteStmt->bind_param("s", $userEmail);
+$favoriteStmt->execute();
+$favoriteResult = $favoriteStmt->get_result();
+while ($favorite = $favoriteResult->fetch_assoc()) {
+    $favoriteRows[(int) $favorite['pet_id']] = true;
+}
+
+$typePreferences = [];
+$breedPreferences = [];
+$sizePreferences = [];
+$preferenceStmt = $conn->prepare("SELECT p.type, p.breed, p.size, SUM(i.points) AS total_points FROM user_pet_interactions i JOIN pets p ON p.id = i.pet_id WHERE i.user_email = ? GROUP BY p.type, p.breed, p.size");
+$preferenceStmt->bind_param("s", $userEmail);
+$preferenceStmt->execute();
+$preferenceResult = $preferenceStmt->get_result();
+while ($preference = $preferenceResult->fetch_assoc()) {
+    $points = (int) $preference['total_points'];
+    $typePreferences[$preference['type']] = ($typePreferences[$preference['type']] ?? 0) + ($points * 3);
+    $breedPreferences[$preference['breed']] = ($breedPreferences[$preference['breed']] ?? 0) + ($points * 5);
+    $sizePreferences[$preference['size']] = ($sizePreferences[$preference['size']] ?? 0) + ($points * 2);
+}
+
+$recommendedPets = [];
+if ($typePreferences || $breedPreferences || $sizePreferences) {
+    $availablePets = $conn->query("SELECT * FROM pets WHERE status = 'Available'");
+    while ($pet = $availablePets->fetch_assoc()) {
+        $score = ($typePreferences[$pet['type']] ?? 0) + ($breedPreferences[$pet['breed']] ?? 0) + ($sizePreferences[$pet['size']] ?? 0);
+        if ($score > 0) {
+            $pet['recommendation_score'] = $score;
+            $recommendedPets[] = $pet;
+        }
+    }
+    usort($recommendedPets, fn($first, $second) => $second['recommendation_score'] <=> $first['recommendation_score']);
+    $recommendedPets = array_slice($recommendedPets, 0, 4);
+}
+
+$flash = $_SESSION['flash_message'] ?? '';
+unset($_SESSION['flash_message']);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PetPoint | Adopt</title>
+    <link rel="stylesheet" href="adopt.css?v=<?= filemtime(__DIR__ . '/adopt.css') ?>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+    <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
+    <script src="adopt.js?v=<?= filemtime(__DIR__ . '/adopt.js') ?>" defer></script>
+</head>
+<body>
+    <header>
+        <nav class="navbar section-content">
+            <a href="index.php" class="nav-logo"><h2 class="logo-text">PetPoint</h2></a>
+            <ul class="nav-menu">
+                <button id="menu-close-button" class="fas fa-times"></button>
+                <li class="nav-item"><a href="index.php#home" class="nav-link">Home</a></li>
+                <li class="nav-item"><a href="index.php#about" class="nav-link">About</a></li>
+                <li class="nav-item"><a href="#pets" class="nav-link">Pets</a></li>
+                <li class="nav-item"><a href="profile.php" class="nav-link">My Profile</a></li>
+                <li class="nav-item"><a href="terms.php" class="nav-link open-policy-modal">Terms</a></li>
+                <li class="nav-item"><a href="#contact" class="nav-link open-contact-modal">Contact Us</a></li>
+            </ul>
+            <div class="nav-auth">
+                <span class="user-name"><?= e($_SESSION['name'] ?? 'User') ?></span>
+                <a href="profile.php" class="profile-shortcut" title="My Profile"><i class="uil uil-user-circle"></i></a>
+                <a href="logout.php" class="login-btn">Logout</a>
+                <?php if (($_SESSION['role'] ?? '') === 'ADMIN'): ?>
+                    <a href="admin.php" class="admin-shortcut" title="Admin Dashboard"><i class="uil uil-setting"></i></a>
+                <?php endif; ?>
+            </div>
+            <button id="menu-open-button" class="fas fa-bars"></button>
+        </nav>
+    </header>
+
+    <main class="adoption-section">
+        <section class="page-title" id="pets">
+            <h2>Find Your New Best Friend</h2>
+            <p>Every pet deserves a loving home. Start your journey here.</p>
+            <?php if ($flash): ?><div class="flash-message"><?= e($flash) ?></div><?php endif; ?>
+        </section>
+
+        <form class="filter-bar filter-bar-extended" method="get" action="adopt.php#pets">
+            <input type="text" name="search" placeholder="Search name, dog, cat..." value="<?= e($search) ?>">
+            <select name="type"><option value="">All types</option><?php foreach (['Dog' => 'Dogs', 'Cat' => 'Cats', 'Rabbit' => 'Rabbits', 'Bird' => 'Birds', 'Fish' => 'Fish', 'Reptile' => 'Reptiles', 'Other' => 'Other'] as $value => $label): ?><option value="<?= $value ?>" <?= $type === $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select>
+            <input type="text" name="breed" placeholder="Breed" value="<?= e($breed) ?>">
+            <select name="size"><option value="">All sizes</option><option value="Small" <?= $size === 'Small' ? 'selected' : '' ?>>Small</option><option value="Medium" <?= $size === 'Medium' ? 'selected' : '' ?>>Medium</option><option value="Large" <?= $size === 'Large' ? 'selected' : '' ?>>Large</option></select>
+            <select name="gender"><option value="">All genders</option><option value="Male" <?= $gender === 'Male' ? 'selected' : '' ?>>Male</option><option value="Female" <?= $gender === 'Female' ? 'selected' : '' ?>>Female</option><option value="Unknown" <?= $gender === 'Unknown' ? 'selected' : '' ?>>Unknown</option></select>
+            <select name="vaccinated"><option value="">Vaccination</option><option value="1" <?= $vaccinated === '1' ? 'selected' : '' ?>>Vaccinated</option><option value="0" <?= $vaccinated === '0' ? 'selected' : '' ?>>Not vaccinated</option></select>
+            <select name="status"><option value="">All statuses</option><option value="Available" <?= $status === 'Available' ? 'selected' : '' ?>>Available</option><option value="Pending" <?= $status === 'Pending' ? 'selected' : '' ?>>Pending</option><option value="Adopted" <?= $status === 'Adopted' ? 'selected' : '' ?>>Adopted</option></select>
+            <button type="submit">Filter</button>
+            <a href="adopt.php#pets">Clear</a>
+        </form>
+
+        <?php if ($recommendedPets): ?>
+            <section class="recommendations-section" aria-labelledby="recommendations-heading">
+                <div><p class="section-kicker">Personalized picks</p><h2 id="recommendations-heading">Recommended for You</h2><p>Based on pets you viewed, favorited, and applied for.</p></div>
+                <div class="recommendation-grid">
+                    <?php foreach ($recommendedPets as $pet): ?><article class="recommendation-card"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"><div><h3><?= e($pet['name']) ?></h3><p><?= e($pet['breed']) ?> &bull; <?= e($pet['size']) ?></p><button class="btn-details" type="button" data-open-details data-pet-id="<?= (int) $pet['id'] ?>" data-status="<?= e($pet['status']) ?>" data-name="<?= e($pet['name']) ?>" data-health="<?= e($pet['health']) ?>" data-backstory="<?= e($pet['backstory']) ?>" data-condition="<?= e($pet['pet_condition']) ?>" data-temperament="<?= e($pet['temperament'] ?? 'Not provided') ?>" data-compatibility="<?= e($pet['compatibility'] ?? 'Not provided') ?>" data-spayed-neutered="<?= e($pet['spayed_neutered'] ?? 'Unknown') ?>" data-special-needs="<?= e($pet['special_needs'] ?? 'None reported') ?>" data-intake-date="<?= e($pet['intake_date'] ?? 'Not provided') ?>" data-vaccinated="<?= $pet['vaccinated'] ? 'Yes' : 'No' ?>">View Details</button></div></article><?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+        <section class="pet-listing-section" aria-labelledby="active-pets-heading">
+            <h2 class="pet-listing-heading" id="active-pets-heading">Pets Available for Adoption</h2>
+            <div class="pet-container">
+            <?php if (!$petRows): ?><p class="empty-state">No available or pending pets matched your filters.</p><?php endif; ?>
+            <?php foreach ($petRows as $pet): ?>
+                <?php $isFavorite = isset($favoriteRows[(int) $pet['id']]); ?>
+                <article class="pet-card">
+                    <div class="pet-image"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"></div>
+                    <div class="pet-details">
+                        <h3 class="pet-name"><?= e($pet['name']) ?></h3>
+                        <p class="pet-breed"><?= e($pet['breed']) ?> &bull; <?= e($pet['gender']) ?> &bull; <?= e($pet['age']) ?> &bull; <?= e($pet['size']) ?></p>
+                        <span class="status-tag <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span>
+                        <div class="pet-actions pet-actions-three">
+                            <button class="btn-adopt" type="button" data-open-adopt data-pet-id="<?= (int) $pet['id'] ?>" data-pet-name="<?= e($pet['name']) ?>" <?= $pet['status'] !== 'Available' ? 'disabled' : '' ?>><?= $pet['status'] === 'Available' ? 'Adopt Me!' : 'Under Process' ?></button>
+                            <button class="btn-details" type="button" data-open-details data-pet-id="<?= (int) $pet['id'] ?>" data-status="<?= e($pet['status']) ?>" data-name="<?= e($pet['name']) ?>" data-health="<?= e($pet['health']) ?>" data-backstory="<?= e($pet['backstory']) ?>" data-condition="<?= e($pet['pet_condition']) ?>" data-temperament="<?= e($pet['temperament'] ?? 'Not provided') ?>" data-compatibility="<?= e($pet['compatibility'] ?? 'Not provided') ?>" data-spayed-neutered="<?= e($pet['spayed_neutered'] ?? 'Unknown') ?>" data-special-needs="<?= e($pet['special_needs'] ?? 'None reported') ?>" data-intake-date="<?= e($pet['intake_date'] ?? 'Not provided') ?>" data-vaccinated="<?= $pet['vaccinated'] ? 'Yes' : 'No' ?>">Details</button>
+                            <form method="post" class="favorite-form">
+                                <input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>">
+                                <button class="btn-favorite <?= $isFavorite ? 'is-favorite' : '' ?>" type="submit" name="toggle_favorite" title="<?= $isFavorite ? 'Remove favorite' : 'Add favorite' ?>"><i class="fa-solid fa-heart"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                </article>
+            <?php endforeach; ?>
+            </div>
+        </section>
+
+        <?php if ($adoptedPetRows): ?>
+            <section class="adopted-pets-section" aria-labelledby="adopted-pets-heading">
+                <p class="section-kicker">Not available for applications</p>
+                <h2 class="pet-listing-heading" id="adopted-pets-heading">Already Adopted</h2>
+                <div class="pet-container">
+                    <?php foreach ($adoptedPetRows as $pet): ?>
+                        <article class="pet-card adopted-pet-card">
+                            <div class="pet-image"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"></div>
+                            <div class="pet-details">
+                                <h3 class="pet-name"><?= e($pet['name']) ?></h3>
+                                <p class="pet-breed"><?= e($pet['breed']) ?> &bull; <?= e($pet['gender']) ?> &bull; <?= e($pet['age']) ?> &bull; <?= e($pet['size']) ?></p>
+                                <span class="status-tag adopted">Adopted</span>
+                                <div class="pet-actions">
+                                    <button class="btn-details" type="button" data-open-details data-pet-id="<?= (int) $pet['id'] ?>" data-status="<?= e($pet['status']) ?>" data-name="<?= e($pet['name']) ?>" data-health="<?= e($pet['health']) ?>" data-backstory="<?= e($pet['backstory']) ?>" data-condition="<?= e($pet['pet_condition']) ?>" data-temperament="<?= e($pet['temperament'] ?? 'Not provided') ?>" data-compatibility="<?= e($pet['compatibility'] ?? 'Not provided') ?>" data-spayed-neutered="<?= e($pet['spayed_neutered'] ?? 'Unknown') ?>" data-special-needs="<?= e($pet['special_needs'] ?? 'None reported') ?>" data-intake-date="<?= e($pet['intake_date'] ?? 'Not provided') ?>" data-vaccinated="<?= $pet['vaccinated'] ? 'Yes' : 'No' ?>">Details</button>
+                                </div>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+    </main>
+
+    <footer class="site-footer" id="contact">
+        <a class="footer-brand" href="index.php">PetPoint</a>
+        <div class="footer-contact-links"><a href="mailto:<?= e($contactEmail) ?>"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> <?= e($contactEmail) ?></a><a href="tel:<?= e($contactNumber) ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> <?= e($contactNumber) ?></a></div>
+        <span>© 2026 PetPoint</span>
+    </footer>
+
+    <div class="modal" id="adoptModal" aria-hidden="true">
+        <div class="modal-panel">
+            <button class="modal-close" type="button" data-close-modal>&times;</button>
+            <h2>Adoption Application</h2>
+            <p class="modal-subtitle" id="adoptPetName"></p>
+            <form method="post" action="adopt.php">
+                <input type="hidden" name="pet_id" id="adoptPetId">
+                <label>Name<input type="text" name="user_name" value="<?= e($_SESSION['name'] ?? '') ?>" required></label>
+                <label>Phone Number<input type="text" name="phone" pattern="[0-9+ -]{7,20}" required></label>
+                <label>Address<textarea name="address" required></textarea></label>
+                <label>Home Type<select name="home_type" required><option value="">Select one</option><option value="House">House</option><option value="Apartment">Apartment</option><option value="Condo">Condo</option><option value="Other">Other</option></select></label>
+                <label>Do you have other pets?<select name="has_pets" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option></select></label>
+                <label>Age<input type="number" name="applicant_age" min="18" max="120" required></label>
+                <label>Housing Status<select name="housing_status" required><option value="">Select one</option><option value="Own">I own the home</option><option value="Rent">I rent the home</option><option value="Family">I live with family</option><option value="Other">Other</option></select></label>
+                <label>Do you have landlord permission?<select name="landlord_permission" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option><option value="Not Applicable">Not applicable</option></select></label>
+                <label>Who lives in your household?<textarea name="household_details" placeholder="Example: 2 adults, 1 child age 8" required></textarea></label>
+                <label>Previous pet experience<textarea name="pet_experience" placeholder="Describe pets you have cared for before, or write None." required></textarea></label>
+                <label>Daily care plan<textarea name="care_plan" placeholder="Describe feeding, exercise, grooming, and veterinary care." required></textarea></label>
+                <label>Why do you want to adopt this pet?<textarea name="reason" required></textarea></label>
+                <label class="consent-label"><input type="checkbox" name="terms_accepted" value="1" required> I agree to the <a href="terms.php" class="open-policy-modal">Responsible Adoption Terms</a> and will provide lifelong care.</label>
+                <label class="consent-label"><input type="checkbox" name="privacy_consent" value="1" required> I agree to the <a href="terms.php" class="open-policy-modal">Privacy Policy</a> for adoption processing and recommendations.</label>
+                <button class="submit-btn" type="submit" name="submit_application">Submit Application</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="detailsModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="detailsName">
+        <div class="modal-panel details-modal-panel">
+            <button class="modal-close" type="button" data-close-modal>&times;</button>
+            <p class="detail-kicker">Pet profile</p>
+            <h2 id="detailsName">Pet Details</h2>
+            <p class="details-intro">Health, personality, and care information</p>
+            <dl class="details-list">
+                <div class="detail-item"><dt>Health</dt><dd id="detailsHealth"></dd></div>
+                <div class="detail-item"><dt>Temperament</dt><dd id="detailsTemperament"></dd></div>
+                <div class="detail-item"><dt>Compatibility</dt><dd id="detailsCompatibility"></dd></div>
+                <div class="detail-item"><dt>Spayed / Neutered</dt><dd id="detailsSpayedNeutered"></dd></div>
+                <div class="detail-item"><dt>Special Needs</dt><dd id="detailsSpecialNeeds"></dd></div>
+                <div class="detail-item"><dt>Intake Date</dt><dd id="detailsIntakeDate"></dd></div>
+                <div class="detail-item"><dt>Back Story</dt><dd id="detailsBackstory"></dd></div>
+                <div class="detail-item"><dt>Condition</dt><dd id="detailsCondition"></dd></div>
+                <div class="detail-item"><dt>Vaccinated</dt><dd id="detailsVaccinated"></dd></div>
+            </dl>
+            <div class="details-actions">
+                <p id="detailsAdoptHint">Ready to meet your new companion?</p>
+                <button class="submit-btn details-adopt-button" id="detailsAdoptButton" type="button">Adopt Me!</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="policyModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="policyModalTitle">
+        <div class="modal-panel policy-modal-panel">
+            <button class="modal-close" type="button" data-close-modal>&times;</button>
+            <p class="policy-modal-kicker">PetPoint policy</p>
+            <h2 id="policyModalTitle">Terms and Privacy Policy</h2>
+            <h3>Responsible Adoption</h3><p>Applicants must provide truthful information and commit to safe shelter, food, veterinary care, exercise, and responsible lifelong care. Pets must not be abandoned, harmed, or resold.</p>
+            <h3>Information We Collect</h3><p>PetPoint collects account, contact, and adoption application information only when needed for adoption management.</p>
+            <h3>How We Use Information</h3><p>Information is used to process applications, contact applicants, manage pet records, and provide account features. Only authorized administrators can review adoption records.</p>
+            <h3>Recommendations</h3><p>PetPoint may use pet views, favorites, and applications to suggest similar available pets. Recommendations never automatically approve or reject an adoption application.</p>
+            <h3>Data Protection</h3><p>Passwords are securely hashed. The system uses role-based access and prepared database queries to help protect records.</p>
+            <h3>Consent</h3><p>By submitting an application, you confirm that your information is accurate and you agree to these terms and privacy conditions.</p>
+        </div>
+    </div>
+    <div class="modal contact-modal" id="contactModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
+        <div class="modal-panel contact-modal-panel">
+            <button class="modal-close" type="button" data-close-modal aria-label="Close contact details">&times;</button>
+            <p class="policy-modal-kicker">PetPoint support</p>
+            <h2 id="contactModalTitle">Contact Us</h2>
+            <a href="mailto:<?= e($contactEmail) ?>"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> <?= e($contactEmail) ?></a>
+            <a href="tel:<?= e($contactNumber) ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> <?= e($contactNumber) ?></a>
+        </div>
+    </div>
+</body>
+</html>
