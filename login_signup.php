@@ -128,7 +128,7 @@ try {
     }
 
     if (isset($_POST['request_password_reset'])) {
-        $email = trim($_POST['reset_email'] ?? '');
+        $email = strtolower(trim($_POST['reset_email'] ?? ''));
         $genericMessage = 'If an account exists for that email, a password reset link has been sent.';
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             redirectWithError('login', 'Enter a valid email address to request a password reset.');
@@ -148,12 +148,22 @@ try {
             $saveToken->bind_param("is", $account['id'], $tokenHash);
             $saveToken->execute();
 
-            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-            $host = $_SERVER['SERVER_NAME'] ?? 'localhost';
-            $directory = trim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
-            $encodedDirectory = implode('/', array_map('rawurlencode', array_filter(explode('/', $directory), 'strlen')));
-            $resetPath = ($encodedDirectory !== '' ? '/' . $encodedDirectory : '') . '/reset_password.php';
-            $resetUrl = $scheme . '://' . $host . $resetPath . '?token=' . rawurlencode($token);
+            $appUrl = rtrim(getenv('PETPOINT_APP_URL') ?: '', '/');
+            $appPath = '';
+            if ($appUrl === '') {
+                $railwayDomain = getenv('RAILWAY_PUBLIC_DOMAIN') ?: '';
+                if ($railwayDomain !== '') {
+                    $appUrl = 'https://' . $railwayDomain;
+                } else {
+                    $forwardedProto = strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')[0]));
+                    $scheme = $forwardedProto === 'https' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                    $host = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? 'localhost');
+                    $appUrl = $scheme . '://' . $host;
+                    $directory = trim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+                    $appPath = $directory !== '' ? '/' . implode('/', array_map('rawurlencode', explode('/', $directory))) : '';
+                }
+            }
+            $resetUrl = $appUrl . $appPath . '/reset_password.php?token=' . rawurlencode($token);
             $mailSent = sendPetPointMail($email, 'PetPoint password reset', "Hello {$account['name']},\n\nUse this link to reset your password within one hour:\n{$resetUrl}\n\nIf you did not request this, you can ignore this email.");
 
             if (!$mailSent) {

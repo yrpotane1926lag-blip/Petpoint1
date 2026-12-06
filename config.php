@@ -209,23 +209,33 @@ function initializePetPointTables(mysqli $conn): void
         )
     ");
 
-    $adminEmail = getenv('PETPOINT_ADMIN_EMAIL') ?: '';
+    $adminEmail = strtolower(trim(getenv('PETPOINT_ADMIN_EMAIL') ?: ''));
     $adminPassword = getenv('PETPOINT_ADMIN_PASSWORD') ?: '';
     if ($adminEmail !== '' && $adminPassword !== '') {
-        $adminCheck = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+        $adminCheck = $conn->prepare("SELECT id, password, role FROM users WHERE email = ? LIMIT 1");
         $adminCheck->bind_param("s", $adminEmail);
         $adminCheck->execute();
         $adminExists = $adminCheck->get_result()->fetch_assoc();
     } else {
-        $adminExists = true;
+        $adminExists = null;
     }
-    if (!$adminExists) {
+    if (!$adminExists && $adminEmail !== '' && $adminPassword !== '') {
         $adminName = 'PetPoint Admin';
         $adminPasswordHash = password_hash($adminPassword, PASSWORD_DEFAULT);
         $adminRole = 'ADMIN';
-        $adminInsert = $conn->prepare("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)");
+        $adminInsert = $conn->prepare("INSERT INTO users (name, email, password, role, email_verified) VALUES (?, ?, ?, ?, 1)");
         $adminInsert->bind_param("ssss", $adminName, $adminEmail, $adminPasswordHash, $adminRole);
         $adminInsert->execute();
+    } elseif ($adminExists && strtoupper($adminExists['role']) !== 'ADMIN') {
+        $adminPasswordHash = password_hash($adminPassword, PASSWORD_DEFAULT);
+        $adminRole = 'ADMIN';
+        $adminUpdate = $conn->prepare("UPDATE users SET role = ?, password = ?, email_verified = 1 WHERE id = ?");
+        $adminUpdate->bind_param("ssi", $adminRole, $adminPasswordHash, $adminExists['id']);
+        $adminUpdate->execute();
+    } elseif ($adminExists) {
+        $verifyAdmin = $conn->prepare("UPDATE users SET email_verified = 1 WHERE id = ? AND email_verified = 0");
+        $verifyAdmin->bind_param("i", $adminExists['id']);
+        $verifyAdmin->execute();
     }
 
     $count = $conn->query("SELECT COUNT(*) AS total FROM pets");
