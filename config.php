@@ -1,24 +1,31 @@
 <?php
 mysqli_report(MYSQLI_REPORT_OFF);
-$host = "localhost";
-$user = "root";
-$password = "";
-$dbname = "user_db";
+$host = getenv('MYSQLHOST') ?: 'localhost';
+$user = getenv('MYSQLUSER') ?: 'root';
+$password = getenv('MYSQLPASSWORD') ?: '';
+$dbname = getenv('MYSQLDATABASE') ?: 'user_db';
+$port = (int) (getenv('MYSQLPORT') ?: 3306);
+$usesManagedDatabase = getenv('MYSQLHOST') !== false && getenv('MYSQLHOST') !== '';
 
-$serverConn = new mysqli($host, $user, $password);
+$conn = null;
+if ($usesManagedDatabase) {
+    $conn = new mysqli($host, $user, $password, $dbname, $port);
+} else {
+    $serverConn = new mysqli($host, $user, $password, '', $port);
+    if ($serverConn->connect_error) {
+        die("Connection failed. Please start MySQL in XAMPP, then refresh the page.");
+    }
 
-if ($serverConn->connect_error) {
-    die("Connection failed. Please start MySQL in XAMPP, then refresh the page.");
+    $serverConn->set_charset("utf8mb4");
+    $serverConn->query("CREATE DATABASE IF NOT EXISTS `$dbname` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $serverConn->close();
+    $conn = new mysqli($host, $user, $password, $dbname, $port);
 }
 
-$serverConn->set_charset("utf8mb4");
-$serverConn->query("CREATE DATABASE IF NOT EXISTS `$dbname` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-$serverConn->close();
-
-$conn = new mysqli($host, $user, $password, $dbname);
-
 if ($conn->connect_error) {
-    die("Database connection failed. Please start MySQL in XAMPP, then refresh the page.");
+    die($usesManagedDatabase
+        ? "Database connection failed. Check the Railway MySQL service variables."
+        : "Database connection failed. Please start MySQL in XAMPP, then refresh the page.");
 }
 
 $conn->set_charset("utf8mb4");

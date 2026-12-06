@@ -33,4 +33,12 @@ Uploaded pet photos are stored in `uploads/pets/`. This folder is excluded from 
 
 ## Deployment
 
-This application requires a PHP runtime and MySQL-compatible database. Deploy it to PHP/MySQL hosting and configure the environment variables there. Static hosting alone does not run this PHP backend.
+This application requires a PHP runtime and MySQL-compatible database. Static hosting alone does not run this PHP backend.
+
+### Railway
+
+1. Push the project to GitHub and create a Railway service from that repository.
+2. Add a Railway MySQL service and reference its `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, and `MYSQLPASSWORD` variables in the PHP service. The app initializes its tables when it first connects.
+3. Add the SMTP settings and `PETPOINT_ADMIN_EMAIL`, `PETPOINT_ADMIN_PASSWORD`, and `PETPOINT_GOOGLE_CLIENT_ID` as Railway service variables. Do not commit real credentials.
+4. Add the deployed HTTPS domain to the Google OAuth client's authorized JavaScript origins.
+5. Use persistent storage for `uploads/pets/` if administrators need uploaded pet photos to survive redeployments.

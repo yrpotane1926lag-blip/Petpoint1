@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PetPoint | Find Your Best Friend</title>
+    <link rel="stylesheet" href="dog.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
+    <script src="adopt.js" defer></script>
+</head>
+<body>
+    <header>
+        <nav class="navbar section-content">
+            <a href="index.html" class="nav-logo">
+                <h2 class="logo-text">🐾PetPoint</h2>
+            </a>
+            
+            <ul class="nav-menu">
+                <button id="menu-close-button" class="fas fa-times"></button>
+                <li class="nav-item"><a href="index.html" class="nav-link">Home</a></li>
+                <li class="nav-item"><a href="#about" class="nav-link">About</a></li>
+                <li class="nav-item"><a href="adopt.html" class="nav-link active-link">Gallery</a></li>
+                <li class="nav-item"><a href="profile.html" class="nav-link">My Profile</a></li>
+                <i class="uil uil-search search-icon" id="searchIcon"></i>
+            </ul>
+
+            <div class="nav-auth">
+                <a href="login.html" class="login-btn">Login</a>
+                <a href="admin.html" class="admin-shortcut" title="Admin Dashboard">
+                    <i class="uil uil-setting"></i>
+                </a>
+            </div>
+            
+            <div class="search-box">
+                <i class="uil uil-search search-icon"></i>
+                <input type="text" placeholder="Search by breed or name...">
+            </div>
+            <button id="menu-open-button" class="fas fa-bars"></button>
+        </nav>
+    </header>
+
+    <main class="adoption-section">
+        <div class="page-title">
+            <h2>🐾 Find Your New Best Friend</h2>
+            <p>Every pet deserves a loving home. Start your journey here.</p>
+        </div>
+
+        <div class="pet-container">
+            <div class="pet-card">
+                <div class="pet-image">
+                    <img src="https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=500" alt="Dog">
+                </div>
+                <div class="pet-details">
+                    <h3 class="pet-name">Bantay</h3>
+                    <p class="pet-breed">Beagle • 2 Years Old</p>
+                    <span class="status-tag available">Available</span>
+                    <a href="#" class="btn-adopt">Adopt Me!</a>
+                </div>
+            </div>
+
+            <div class="pet-card">
+                <div class="pet-image">
+                    <img src="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=500" alt="Cat">
+                </div>
+                <div class="pet-details">
+                    <h3 class="pet-name">Muning</h3>
+                    <p class="pet-breed">Persian Cat • 1 Year Old</p>
+                    <span class="status-tag available">Available</span>
+                    <a href="#" class="btn-adopt">Adopt Me!</a>
+                </div>
+            </div>
+
+            <div class="pet-card">
+                <div class="pet-image">
+                    <img src="https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=500" alt="Dog">
+                </div>
+                <div class="pet-details">
+                    <h3 class="pet-name">Browny</h3>
+                    <p class="pet-breed">Golden Retriever • 3 Years Old</p>
+                    <span class="status-tag pending">Pending</span>
+                    <a href="#" class="btn-adopt disabled">Under Process</a>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
