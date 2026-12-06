@@ -146,7 +146,7 @@ function initializePetPointTables(mysqli $conn): void
     $conn->query("
         CREATE TABLE IF NOT EXISTS password_reset_tokens (
             id INT AUTO_INCREMENT PRIMARY KEY,
-            user_id INT UNSIGNED NOT NULL,
+            user_id INT NOT NULL,
             token_hash CHAR(64) NOT NULL UNIQUE,
             expires_at DATETIME NOT NULL,
             used_at DATETIME NULL,
@@ -155,10 +155,11 @@ function initializePetPointTables(mysqli $conn): void
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
     ");
+    $conn->query("ALTER TABLE password_reset_tokens MODIFY user_id INT NOT NULL");
     $conn->query("
         CREATE TABLE IF NOT EXISTS email_verification_tokens (
             id INT AUTO_INCREMENT PRIMARY KEY,
-            user_id INT UNSIGNED NOT NULL,
+            user_id INT NOT NULL,
             token_hash VARCHAR(255) NOT NULL UNIQUE,
             expires_at DATETIME NOT NULL,
             used_at DATETIME NULL,
@@ -168,6 +169,7 @@ function initializePetPointTables(mysqli $conn): void
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
     ");
+    $conn->query("ALTER TABLE email_verification_tokens MODIFY user_id INT NOT NULL");
     $conn->query("ALTER TABLE email_verification_tokens MODIFY token_hash VARCHAR(255) NOT NULL");
     ensureColumn($conn, 'email_verification_tokens', 'attempts', "attempts TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER used_at");
 
