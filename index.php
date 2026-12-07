@@ -69,6 +69,13 @@ function isActiveForm($formName, $activeForm) {
                     <a href="#gallery" class="nav-link">🐾Gallery</a>
                 </li>
                 <li class="nav-item">
+                    <?php if (isset($_SESSION['email'])): ?>
+                        <a href="adopt.php#pets" class="nav-link">Pets</a>
+                    <?php else: ?>
+                        <button type="button" class="nav-link" data-open-login>Pets</button>
+                    <?php endif; ?>
+                </li>
+                <li class="nav-item">
                     <a href="#contact" class="nav-link open-contact-modal">Contact</a>
                 </li>
                 <?php if (!isset($_SESSION['email'])): ?>

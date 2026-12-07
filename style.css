@@ -116,7 +116,7 @@ header .navbar {
 .navbar .nav-link{
     padding: 10px 18px;
     color: var(--white-color);
-    font-size: var(--border-radius-n);
+    font-size: inherit;
     border-radius: var(--border-radius-m);
     transition: 0.3s ease;
 }
