@@ -780,7 +780,7 @@ form button { /* login */
         margin-bottom: 8px;
     }
 
-    .form-popup .input-field input[type="email"] {
+    .form-popup .input-field input {
         padding-inline: 8px;
     }
 
