@@ -71,7 +71,9 @@ function isActiveForm($formName, $activeForm) {
                 <li class="nav-item">
                     <a href="#contact" class="nav-link open-contact-modal">Contact</a>
                 </li>
-                <button class="login-btn">LOGIN</button>
+                <?php if (!isset($_SESSION['email'])): ?>
+                    <button type="button" class="login-btn">LOGIN</button>
+                <?php endif; ?>
             </ul>
             <button id="menu-open-button" class="fas fa-bars"></button>
         </nav>
