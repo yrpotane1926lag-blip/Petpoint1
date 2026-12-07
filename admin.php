@@ -68,6 +68,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'applications') {
     exit();
 }
 $statusOptions = ['Pending', 'Under Review', 'Approved', 'Rejected', 'Completed'];
+$_SESSION['decision_csrf'] ??= bin2hex(random_bytes(32));
 $petStatusOptions = ['Available', 'Pending', 'Adopted'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -120,35 +121,95 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if (isset($_POST['update_application'])) {
-        $applicationId = (int) $_POST['application_id'];
-        $status = $_POST['application_status'];
-        $adminNotes = trim($_POST['admin_notes']);
-
-        if (!in_array($status, $statusOptions, true)) { $status = 'Pending'; }
-
-        $stmt = $conn->prepare("UPDATE adoption_applications SET status = ?, admin_notes = ? WHERE id = ?");
-        $stmt->bind_param("ssi", $status, $adminNotes, $applicationId);
-        $stmt->execute();
-
-        $historyStmt = $conn->prepare("INSERT INTO application_status_history (application_id, status, notes, changed_by) VALUES (?, ?, ?, ?)");
-        $changedBy = $_SESSION['email'];
-        $historyStmt->bind_param("isss", $applicationId, $status, $adminNotes, $changedBy);
-        $historyStmt->execute();
-
-        $appStmt = $conn->prepare("SELECT aa.user_email, aa.user_name, p.id AS pet_id, p.name AS pet_name FROM adoption_applications aa JOIN pets p ON p.id = aa.pet_id WHERE aa.id = ?");
-        $appStmt->bind_param("i", $applicationId);
-        $appStmt->execute();
-        $application = $appStmt->get_result()->fetch_assoc();
-
-        if ($application) {
-            $petStatus = $status === 'Approved' || $status === 'Completed' ? 'Adopted' : ($status === 'Rejected' ? 'Available' : 'Pending');
-            $petStmt = $conn->prepare("UPDATE pets SET status = ? WHERE id = ?");
-            $petStmt->bind_param("si", $petStatus, $application['pet_id']);
-            $petStmt->execute();
-            logAdminActivity($conn, 'Updated application status', "Application ID {$applicationId}: {$status}");
-            sendPetPointMail($application['user_email'], "PetPoint Adoption Application {$status}", "Hello {$application['user_name']},\n\nYour adoption application for {$application['pet_name']} is now {$status}.\n\n" . ($adminNotes ? "Admin note: {$adminNotes}\n\n" : "") . "Thank you,\nPetPoint");
+    if (isset($_POST['save_decisions'])) {
+        $csrf = $_POST['decision_csrf'] ?? '';
+        if (!is_string($csrf) || !hash_equals($_SESSION['decision_csrf'], $csrf)) {
+            http_response_code(403);
+            exit('Invalid request. Reload the adoption requests page and try again.');
         }
+        $payload = $_POST['decisions'] ?? '';
+        $decisions = is_string($payload) ? json_decode($payload, true) : null;
+        $flash = 'Invalid decisions. No changes were saved.';
+        $valid = is_array($decisions);
+        foreach ($valid ? $decisions : [] as $id => $decision) {
+            if (!is_int($id) || $id < 1 || !is_array($decision)
+                || !in_array($decision['status'] ?? null, $statusOptions, true)
+                || !is_string($decision['notes'] ?? null)) {
+                $valid = false;
+                break;
+            }
+        }
+
+        if ($valid) {
+            ksort($decisions, SORT_NUMERIC);
+            $changed = [];
+            $affectedPets = [];
+            try {
+                $conn->begin_transaction();
+                $lookup = $conn->prepare("SELECT aa.status, aa.admin_notes, aa.user_email, aa.user_name, aa.pet_id, p.name AS pet_name FROM adoption_applications aa JOIN pets p ON p.id = aa.pet_id WHERE aa.id = ? FOR UPDATE");
+                $update = $conn->prepare("UPDATE adoption_applications SET status = ?, admin_notes = ? WHERE id = ?");
+                $history = $conn->prepare("INSERT INTO application_status_history (application_id, status, notes, changed_by) VALUES (?, ?, ?, ?)");
+                $changedBy = $_SESSION['email'];
+                foreach ($decisions as $id => $decision) {
+                    $status = $decision['status'];
+                    $notes = trim($decision['notes']);
+                    $lookup->bind_param("i", $id);
+                    $lookup->execute();
+                    $application = $lookup->get_result()->fetch_assoc();
+                    if (!$application) {
+                        throw new RuntimeException('Application no longer exists.');
+                    }
+                    if ($status === $application['status'] && $notes === ($application['admin_notes'] ?? '')) {
+                        continue;
+                    }
+                    $update->bind_param("ssi", $status, $notes, $id);
+                    $update->execute();
+                    $history->bind_param("isss", $id, $status, $notes, $changedBy);
+                    $history->execute();
+                    logAdminActivity($conn, 'Updated application decision', "Application ID {$id}: {$status}");
+                    $changed[] = [$application, $status, $notes];
+                    if ($status !== $application['status']) {
+                        $affectedPets[$application['pet_id']] = true;
+                    }
+                }
+
+                $petDecision = $conn->prepare("SELECT CASE
+                    WHEN COUNT(CASE WHEN status IN ('Approved', 'Completed') THEN 1 END) > 0 THEN 'Adopted'
+                    WHEN COUNT(CASE WHEN status IN ('Pending', 'Under Review') THEN 1 END) > 0 THEN 'Pending'
+                    ELSE 'Available' END AS pet_status FROM adoption_applications WHERE pet_id = ?");
+                $updatePet = $conn->prepare("UPDATE pets SET status = ? WHERE id = ?");
+                foreach (array_keys($affectedPets) as $petId) {
+                    $petDecision->bind_param("i", $petId);
+                    $petDecision->execute();
+                    $petStatus = $petDecision->get_result()->fetch_assoc()['pet_status'];
+                    $updatePet->bind_param("si", $petStatus, $petId);
+                    $updatePet->execute();
+                }
+                $conn->commit();
+                $flash = $changed ? count($changed) . ' decision(s) saved.' : 'No decisions changed.';
+            } catch (RuntimeException $exception) {
+                $conn->rollback();
+                $changed = [];
+                error_log('[PetPoint admin] Adoption decision batch rolled back: ' . get_class($exception));
+                $flash = 'No decisions were saved. Reload the page and try again.';
+            }
+
+            $failedEmails = 0;
+            foreach ($changed as [$application, $status, $notes]) {
+                $saved = sendPetPointMail($application['user_email'], "PetPoint Adoption Application {$status}",
+                    "Hello {$application['user_name']},\n\nYour adoption application for {$application['pet_name']} is now {$status}.\n\n"
+                    . ($notes !== '' ? "Admin note: {$notes}\n\n" : '') . "Thank you,\nPetPoint");
+                if (!$saved) {
+                    $failedEmails++;
+                }
+            }
+            if ($failedEmails > 0) {
+                $flash .= " {$failedEmails} notification(s) could not be sent.";
+            }
+        }
+        $_SESSION['decision_flash'] = $flash;
+        header('Location: admin.php#requests');
+        exit();
     }
 
     if (isset($_POST['update_user'])) {
@@ -183,6 +244,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $editPet = null;
+$decisionFlash = $_SESSION['decision_flash'] ?? '';
+unset($_SESSION['decision_flash']);
 if (isset($_GET['edit_pet'])) {
     $id = (int) $_GET['edit_pet'];
     $stmt = $conn->prepare("SELECT * FROM pets WHERE id = ?");
@@ -299,12 +362,69 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
         <section class="table-container" id="pets"><h2>Pet Listings</h2><table><thead><tr><th>Photo</th><th>Name</th><th>Type</th><th>Breed</th><th>Gender</th><th>Size</th><th>Status</th><th>Vaccinated</th><th>Actions</th></tr></thead><tbody><?php while ($pet = $pets->fetch_assoc()): ?><tr><td><img src="<?= e($pet['image_url']) ?>" class="img-thumb" alt="<?= e($pet['name']) ?>"></td><td><strong><?= e($pet['name']) ?></strong></td><td><?= e($pet['type']) ?></td><td><?= e($pet['breed']) ?></td><td><?= e($pet['gender']) ?></td><td><?= e($pet['size']) ?></td><td><span class="badge <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span></td><td><?= $pet['vaccinated'] ? 'Yes' : 'No' ?></td><td class="table-actions"><a class="btn-edit" href="admin.php?edit_pet=<?= (int) $pet['id'] ?>#pet-form">Edit</a><form method="post" onsubmit="return confirm('Delete this pet?');"><input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>"><button class="btn-delete" type="submit" name="delete_pet">Delete</button></form></td></tr><?php endwhile; ?></tbody></table></section>
 
         <section class="table-container" id="requests"><h2>Adoption Requests</h2>
+            <?php if ($decisionFlash !== ''): ?><p class="decision-feedback" role="status"><?= e($decisionFlash) ?></p><?php endif; ?>
+            <form method="post" id="bulk-decisions">
+                <input type="hidden" name="decision_csrf" value="<?= e($_SESSION['decision_csrf']) ?>">
+                <input type="hidden" name="decisions" value="{}">
+                <input type="hidden" name="save_decisions" value="1">
+                <button class="btn-add" type="submit" disabled>Save decisions</button>
+            </form>
             <?php foreach ($applicationGroups as $group): ?>
                 <div class="application-group" id="<?= e($group['id']) ?>">
                     <h3><?= e($group['title']) ?><span class="application-group-count"><?= count($group['rows']) ?></span></h3>
                     <?php if (!$group['rows']): ?><p class="application-group-empty">No requests in this group.</p><?php else: ?>
                         <table><thead><tr><th>Pet</th><th>Applicant</th><th>Contact</th><th>Application Details</th><th>Status</th><th>Decision</th></tr></thead><tbody>
-                        <?php foreach ($group['rows'] as $request): ?><tr><td><strong><?= e($request['pet_name']) ?></strong><br><?= e($request['type']) ?> - <?= e($request['breed']) ?></td><td><?= e($request['user_name']) ?><br><?= e($request['address']) ?></td><td><?= e($request['user_email']) ?><br><?= e($request['phone']) ?></td><td><strong>Reason:</strong> <?= e($request['reason']) ?><details class="application-details"><summary>View screening answers</summary><p><strong>Previous adoptions:</strong> <?= (int) $request['previous_adoption_count'] ?></p><?php if (!empty($request['previous_adoption_history'])): ?><ul class="adoption-history"><?php foreach (explode('||', $request['previous_adoption_history']) as $historyItem): ?><li><?= e($historyItem) ?></li><?php endforeach; ?></ul><?php else: ?><p class="adoption-history-empty">No previous approved or completed adoptions recorded.</p><?php endif; ?><p><strong>Age:</strong> <?= (int) ($request['applicant_age'] ?? 0) ?></p><p><strong>Housing:</strong> <?= e($request['housing_status'] ?? 'Not provided') ?></p><p><strong>Landlord permission:</strong> <?= e($request['landlord_permission'] ?? 'Not provided') ?></p><p><strong>Household:</strong> <?= e($request['household_details'] ?? 'Not provided') ?></p><p><strong>Pet experience:</strong> <?= e($request['pet_experience'] ?? 'Not provided') ?></p><p><strong>Care plan:</strong> <?= e($request['care_plan'] ?? 'Not provided') ?></p><p><strong>Agreements:</strong> Terms <?= !empty($request['terms_accepted']) ? 'accepted' : 'not accepted' ?>; privacy <?= !empty($request['privacy_consent']) ? 'accepted' : 'not accepted' ?></p></details></td><td><span class="badge <?= strtolower(str_replace(' ', '-', e($request['status']))) ?>"><?= e($request['status']) ?></span></td><td><form method="post" class="decision-form"><input type="hidden" name="application_id" value="<?= (int) $request['id'] ?>"><textarea name="admin_notes" placeholder="Admin notes"><?= e($request['admin_notes'] ?? '') ?></textarea><select name="application_status"><?php foreach ($statusOptions as $option): ?><option value="<?= $option ?>" <?= $request['status'] === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select><button class="btn-add" type="submit" name="update_application">Save</button></form></td></tr><?php endforeach; ?>
+                        <?php foreach ($group['rows'] as $request): ?>
+                            <?php $requestId = (int) $request['id']; ?>
+                            <tr>
+                                <td><strong><?= e($request['pet_name']) ?></strong><br><?= e($request['type']) ?> - <?= e($request['breed']) ?></td>
+                                <td><?= e($request['user_name']) ?><br><?= e($request['address']) ?></td>
+                                <td><?= e($request['user_email']) ?><br><?= e($request['phone']) ?></td>
+                                <td>
+                                    <strong>Reason:</strong> <?= e($request['reason']) ?>
+                                    <button class="screening-open" type="button" data-screening="screening-<?= $requestId ?>" aria-haspopup="dialog">View screening answers</button>
+                                    <dialog id="screening-<?= $requestId ?>" class="screening-dialog" aria-labelledby="screening-title-<?= $requestId ?>">
+                                        <div class="screening-header">
+                                            <h3 id="screening-title-<?= $requestId ?>">Screening answers</h3>
+                                            <form method="dialog"><button type="submit" aria-label="Close screening answers" autofocus>&times;</button></form>
+                                        </div>
+                                        <p class="screening-applicant"><?= e($request['user_name']) ?> &middot; <?= e($request['pet_name']) ?></p>
+                                        <dl class="screening-answers">
+                                            <dt>Reason for adopting</dt><dd><?= e($request['reason']) ?></dd>
+                                            <dt>Previous adoptions</dt>
+                                            <dd>
+                                                <?= (int) $request['previous_adoption_count'] ?>
+                                                <?php if (!empty($request['previous_adoption_history'])): ?>
+                                                    <ul class="adoption-history">
+                                                        <?php foreach (explode('||', $request['previous_adoption_history']) as $historyItem): ?>
+                                                            <li><?= e($historyItem) ?></li>
+                                                        <?php endforeach; ?>
+                                                    </ul>
+                                                <?php endif; ?>
+                                            </dd>
+                                            <dt>Age</dt><dd><?= e((string) ($request['applicant_age'] ?? 'Not provided')) ?></dd>
+                                            <dt>Housing</dt><dd><?= e($request['housing_status'] ?? 'Not provided') ?></dd>
+                                            <dt>Landlord permission</dt><dd><?= e($request['landlord_permission'] ?? 'Not provided') ?></dd>
+                                            <dt>Household</dt><dd><?= e($request['household_details'] ?? 'Not provided') ?></dd>
+                                            <dt>Pet experience</dt><dd><?= e($request['pet_experience'] ?? 'Not provided') ?></dd>
+                                            <dt>Care plan</dt><dd><?= e($request['care_plan'] ?? 'Not provided') ?></dd>
+                                            <dt>Agreements</dt><dd>Terms <?= !empty($request['terms_accepted']) ? 'accepted' : 'not accepted' ?>; privacy <?= !empty($request['privacy_consent']) ? 'accepted' : 'not accepted' ?></dd>
+                                        </dl>
+                                    </dialog>
+                                </td>
+                                <td><span class="badge <?= strtolower(str_replace(' ', '-', e($request['status']))) ?>"><?= e($request['status']) ?></span></td>
+                                <td>
+                                    <div class="decision-form" data-decision-id="<?= $requestId ?>">
+                                        <textarea aria-label="Admin notes for request <?= $requestId ?>" placeholder="Admin notes"><?= e($request['admin_notes'] ?? '') ?></textarea>
+                                        <select aria-label="Decision status for request <?= $requestId ?>">
+                                            <?php foreach ($statusOptions as $option): ?>
+                                                <option value="<?= $option ?>" <?= $request['status'] === $option ? 'selected' : '' ?>><?= $option ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
                         </tbody></table>
                     <?php endif; ?>
                 </div>
@@ -315,6 +435,37 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
     </main>
 </div>
 <script>
+const decisionForm = document.querySelector('#bulk-decisions');
+const saveDecisions = decisionForm.querySelector('button');
+const decisionRows = Array.from(document.querySelectorAll('[data-decision-id]'), (row) => {
+    const status = row.querySelector('select');
+    const notes = row.querySelector('textarea');
+    return { id: row.dataset.decisionId, status, notes, initialStatus: status.value, initialNotes: notes.value };
+});
+const hasEdits = ({ status, notes, initialStatus, initialNotes }) =>
+    status.value !== initialStatus || notes.value !== initialNotes;
+function updateSaveDecisions() {
+    saveDecisions.disabled = !decisionRows.some(hasEdits);
+}
+for (const { status, notes } of decisionRows) {
+    status.addEventListener('change', updateSaveDecisions);
+    notes.addEventListener('input', updateSaveDecisions);
+}
+decisionForm.addEventListener('submit', (event) => {
+    const changes = decisionRows.filter(hasEdits);
+    if (!changes.length) {
+        event.preventDefault();
+        return;
+    }
+    decisionForm.elements.decisions.value = JSON.stringify(Object.fromEntries(changes.map(({ id, status, notes }) =>
+        [id, { status: status.value, notes: notes.value }])));
+    saveDecisions.disabled = true;
+});
+window.addEventListener('pageshow', updateSaveDecisions);
+for (const button of document.querySelectorAll('[data-screening]')) {
+    button.addEventListener('click', () => document.getElementById(button.dataset.screening).showModal());
+}
+
 window.addEventListener('DOMContentLoaded', () => {
     if (typeof Chart === 'undefined') return;
 

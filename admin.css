@@ -506,12 +506,20 @@
 .bar-row div { height: 12px; border-radius: 999px; background: #f3eadf; overflow: hidden; }
 .bar-row b { display: block; height: 100%; border-radius: inherit; background: var(--primary-orange); }
 .table-container input, .table-container select { border: 1px solid #ddd; border-radius: 8px; padding: 8px 10px; font: inherit; }
-.application-details { margin-top: 10px; color: var(--text-dark); }
-.application-details summary { color: var(--primary-orange); cursor: pointer; font-weight: 700; }
-.application-details p { margin: 8px 0; line-height: 1.45; }
+.screening-open { display: block; margin-top: 8px; padding: 3px 0; border: 0; color: var(--primary-color); background: transparent; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.screening-dialog { width: min(640px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 20px; overflow: auto; border: 0; border-radius: 8px; color: var(--text-dark); overflow-wrap: anywhere; }
+.screening-dialog::backdrop { background: rgb(25 13 16 / 60%); }
+.screening-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.application-group .screening-header h3 { margin: 0; }
+.screening-header button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 6px; background: #f5eee5; color: var(--primary-color); font-size: 1.5rem; cursor: pointer; }
+.screening-applicant { margin: 4px 0 14px; }
+.screening-answers { margin: 0; }
+.screening-answers dt { padding-top: 10px; border-top: 1px solid #eee8e3; color: var(--primary-color); font-weight: 700; }
+.screening-answers dd { margin: 4px 0 10px; line-height: 1.55; white-space: pre-line; }
+.decision-feedback { margin: 0 0 12px; }
+#bulk-decisions .btn-add:disabled { opacity: 0.55; cursor: not-allowed; }
 .adoption-history { margin: 8px 0 12px; padding-left: 20px; }
 .adoption-history li { margin: 5px 0; line-height: 1.45; }
-.adoption-history-empty { color: #68717b; font-style: italic; }
 .application-group { margin-top: 26px; }
 .application-group + .application-group { padding-top: 22px; border-top: 1px solid #e8e8e8; }
 .application-group h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: var(--primary-color); }
