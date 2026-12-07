@@ -7,7 +7,7 @@ require_once 'google_identity.php';
 function redirectWithError(string $type, string $message): void
 {
     $_SESSION[$type . '_error'] = $message;
-    $_SESSION['active_form'] = $type === 'signup' ? 'signup' : 'login';
+    $_SESSION['active_form'] = $type;
     header("Location: index.php");
     exit();
 }
@@ -131,7 +131,7 @@ try {
         $email = strtolower(trim($_POST['reset_email'] ?? ''));
         $genericMessage = 'If an account exists for that email, a password reset link has been sent.';
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            redirectWithError('login', 'Enter a valid email address to request a password reset.');
+            redirectWithError('reset', 'Enter a valid email address to request a password reset.');
         }
 
         $stmt = $conn->prepare("SELECT id, name FROM users WHERE email = ? LIMIT 1");
@@ -168,16 +168,18 @@ try {
 
             if (!$mailSent) {
                 $conn->query("UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = " . (int) $account['id'] . " AND used_at IS NULL");
-                redirectWithError('login', 'We could not send the verification email. Please try later or contact the administrator.');
             }
         }
 
-        $_SESSION['login_error'] = $genericMessage;
-        $_SESSION['active_form'] = 'login';
+        $_SESSION['reset_success'] = $genericMessage;
+        $_SESSION['active_form'] = 'reset';
         header('Location: index.php');
         exit();
     }
 } catch (mysqli_sql_exception $exception) {
+    if (isset($_POST['request_password_reset'])) {
+        redirectWithError('reset', 'We could not process your request. Please try again later.');
+    }
     redirectWithError('login', 'Database connection error. Please make sure MySQL is running in XAMPP, then try again.');
 }
 

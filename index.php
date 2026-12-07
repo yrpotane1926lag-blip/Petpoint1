@@ -8,10 +8,12 @@ if (empty($_SESSION['google_login_csrf'])) {
 // 1. Kunin ang data mula sa session
 $errors = [
     'login' => $_SESSION['login_error'] ?? '',
-    'signup' => $_SESSION['signup_error'] ?? ''
+    'signup' => $_SESSION['signup_error'] ?? '',
+    'reset' => $_SESSION['reset_error'] ?? ''
 ];
 $successMessages = [
-    'login' => $_SESSION['login_success'] ?? ''
+    'login' => $_SESSION['login_success'] ?? '',
+    'reset' => $_SESSION['reset_success'] ?? ''
 ];
 $activeForm = $_SESSION['active_form'] ?? ''; // Gawing empty string ang default
 
@@ -20,6 +22,7 @@ $activeForm = $_SESSION['active_form'] ?? ''; // Gawing empty string ang default
 unset($_SESSION['login_error']);
 unset($_SESSION['signup_error']);
 unset($_SESSION['login_success']);
+unset($_SESSION['reset_error'], $_SESSION['reset_success']);
 unset($_SESSION['active_form']);
 
 function showerror($error) {
@@ -120,13 +123,12 @@ function isActiveForm($formName, $activeForm) {
                     </div>
                     <button type="submit" name="login">Log In</button>
                 </form>
-                <form action="login_signup.php" method="post" class="forgot-password-form">
-                    <label for="resetEmail">Forgot your password?</label>
-                    <div class="reset-email-row"><input id="resetEmail" type="email" name="reset_email" placeholder="Enter your account email" autocomplete="email" required><button type="submit" name="request_password_reset">Send reset link</button></div>
-                </form>
+                <div class="bottom-link forgot-password-link">
+                    <a href="#forgot-password" data-auth-view="reset">Forgot your password?</a>
+                </div>
                 <div class="bottom-link">
                     Don't have an account?
-                    <a href="#" id="signup-link">Signup</a>
+                    <a href="#signup-form" id="signup-link" data-auth-view="signup">Signup</a>
                 </div>
             </div>
         </div>
@@ -176,8 +178,23 @@ function isActiveForm($formName, $activeForm) {
                 </form>
                 <div class="bottom-link">
                     Already have an account?
-                    <a href="#" id="login-link">Login</a>
+                    <a href="#login-form" id="login-link" data-auth-view="login">Login</a>
                 </div>
+            </div>
+        </div>
+        <div class="form-box password-reset" id="forgot-password">
+            <div class="form-content">
+                <h2>Reset password</h2>
+                <?= showError($errors['reset']); ?>
+                <?= showSuccess($successMessages['reset']); ?>
+                <form action="login_signup.php" method="post">
+                    <div class="input-field">
+                        <label for="resetEmail">Account email</label>
+                        <input id="resetEmail" type="email" name="reset_email" autocomplete="email" required>
+                    </div>
+                    <button type="submit" name="request_password_reset">Send reset link</button>
+                </form>
+                <div class="bottom-link"><a href="#login-form" data-auth-view="login">Back to login</a></div>
             </div>
         </div>
     </div>
@@ -349,17 +366,11 @@ function isActiveForm($formName, $activeForm) {
     <?php endif; ?>
     <script>
     document.addEventListener("DOMContentLoaded", () => {
-        const activeFormFromPHP = "<?php echo $activeForm; ?>";
+        const activeFormFromPHP = <?= json_encode($activeForm, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         
         if (activeFormFromPHP !== "") {
-            // Awtomatikong buksan ang popup
-            document.body.classList.add("show-mobile-menu"); // Optional kung gusto mo pati menu
             document.body.classList.add("show-popup");
-
-            // Kung sa signup nagka-error, i-switch ang view sa signup form
-            if (activeFormFromPHP === "signup") {
-                document.querySelector(".form-popup").classList.add("show-signup");
-            }
+            setAuthView(activeFormFromPHP);
         }
     });
 </script>

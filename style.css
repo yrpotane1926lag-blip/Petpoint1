@@ -297,11 +297,7 @@ form .input-field label {
     font-weight: 600;
 }
 
-.forgot-password-form { margin-top: 4px; }
-.forgot-password-form > label { display: block; color: var(--primary-color); font-size: 0.9rem; font-weight: 600; }
-.reset-email-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 7px; }
-.reset-email-row input { min-width: 0; height: 42px; padding: 0 10px; border: 1px solid var(--primary-color); border-radius: 4px; font: inherit; }
-.reset-email-row button { margin: 0; padding: 8px 12px; font-size: 0.85rem; }
+.forgot-password-link { margin-bottom: 8px; }
 .resend-verification-form { margin-top: 14px; }
 .resend-verification-form > label { display: block; color: var(--primary-color); font-size: 0.9rem; font-weight: 600; }
 .google-signin-button { display: flex; justify-content: center; min-height: 42px; margin: 10px 0; }
@@ -348,17 +344,23 @@ form button { /* login */
     text-align: center;
 }
 
-.form-popup .signup {
+.form-popup .signup,
+.form-popup .password-reset {
     display: none;
 }
 
-.form-popup.show-signup .login {
+.form-popup.show-signup .login,
+.form-popup.show-reset .login {
     display: none;
 }
 
-.form-popup.show-signup .signup {
+.form-popup.show-signup .signup,
+.form-popup.show-reset .password-reset {
     display: flex;
 }
+
+.form-popup.show-reset { max-width: 450px; }
+.password-reset h2 { padding-inline: 36px; }
 
 .signup .policy-text {
     display: flex;
@@ -786,8 +788,6 @@ form button { /* login */
         margin-bottom: 8px;
     }
 
-    .reset-email-row { grid-template-columns: 1fr; }
-    .reset-email-row button { width: 100%; }
 
     .policy-modal { padding: 14px; }
     .policy-modal-panel { padding: 26px 20px; }

@@ -13,21 +13,27 @@ menuCloseButton.addEventListener("click",() => menuOpenButton.click());
 const loginTriggers = document.querySelectorAll(".login-btn, [data-open-login]");
 const hidePopupBtn = document.querySelector(".form-popup .close-btn");
 const formPopup = document.querySelector(".form-popup");
-const loginSignupLink = document.querySelectorAll(".form-box .bottom-link a");
+function setAuthView(view) {
+    formPopup.classList.toggle("show-signup", view === "signup");
+    formPopup.classList.toggle("show-reset", view === "reset");
+    formPopup.scrollTop = 0;
+}
 // show popup
 loginTriggers.forEach((trigger) => {
     trigger.addEventListener("click", () => {
         document.body.classList.remove("show-mobile-menu");
-        formPopup.classList.remove("show-signup");
+        setAuthView("login");
         document.body.classList.add("show-popup");
     });
 });
 // hide popup
 hidePopupBtn.addEventListener("click", () => document.body.classList.remove("show-popup"));
-loginSignupLink.forEach(link => {
+document.querySelectorAll("[data-auth-view]").forEach(link => {
     link.addEventListener("click", (e) => {
         e.preventDefault();
-        formPopup.classList[link.id === "signup-link" ? 'add' : 'remove']("show-signup");
+        const view = link.dataset.authView;
+        setAuthView(view);
+        formPopup.querySelector({ login: "#loginEmail", signup: "#signupName", reset: "#resetEmail" }[view])?.focus();
     });
 });
 
