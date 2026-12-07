@@ -160,11 +160,16 @@ header .navbar {
     display: flex;
     align-items: center;
     gap: 15px;
+    min-width: 0;
 }
 .nav-auth .user-name {
     color: var(--secondary-color); /* This uses your orange #f3961c */
     font-weight: 600; /* Optional: Makes it pop more */
     margin-right: 5px; /* Adds a little space before the logout button */
+    max-width: 20ch;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .login-btn {
@@ -320,6 +325,8 @@ header .navbar {
 }
 
 .profile-panel {
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 24px;
     background: var(--white-color);
     border: 1px solid rgba(59,20,28,0.08);
@@ -523,6 +530,7 @@ header .navbar {
 .filter-bar input,
 .filter-bar select {
     width: 100%;
+    min-width: 0;
     border: 1px solid #ddd;
     padding: 0 12px;
     outline-color: var(--secondary-color);
@@ -593,6 +601,7 @@ header .navbar {
 .pet-card {
     background: white;
     width: 300px;
+    max-width: 100%;
     border-radius: 8px;
     overflow: hidden;
     box-shadow: 0 10px 20px rgba(0,0,0,0.1);
@@ -744,7 +753,7 @@ header .navbar {
 
 .modal-panel {
     width: min(560px, 100%);
-    max-height: 90vh;
+    max-height: min(90dvh, calc(100dvh - 40px));
     overflow: auto;
     position: relative;
     background: white;
@@ -808,6 +817,7 @@ header .navbar {
 
 .modal .consent-label input {
     width: auto;
+    flex: none;
     margin-top: 3px;
 }
 
@@ -923,7 +933,7 @@ header .navbar {
 
 /*responsive mobile*/
 
-@media screen and (max-width: 900px) {
+@media screen and (max-width: 1050px) {
     :root {
     --font-size-m: 1rem;
     --font-size-l: 1.3rem;
@@ -954,12 +964,13 @@ header .navbar {
         position: fixed;
         left: -300px;
         top: 0;
-        width: 300px;
+        width: min(300px, 100%);
         height: 100%;
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 100px;
+        padding: 72px 20px 20px;
+        overflow-y: auto;
         background: var(--white-color);
         transition: left 0.2s ease;
     }
@@ -1045,7 +1056,7 @@ header .navbar {
         gap: 8px;
     }
 
-    .user-name {
+    .nav-auth .user-name {
         display: none;
     }
 
@@ -1090,7 +1101,7 @@ header .navbar {
 /* Improvement additions */
 .under-review { background: #e0f2fe; color: #0369a1; }
 .completed { background: #dcfce7; color: #166534; }
-.filter-bar-extended { grid-template-columns: 1.5fr repeat(6, minmax(120px, 1fr)) auto auto; }
+.filter-bar-extended { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
 .pet-actions-three { grid-template-columns: 1fr 1fr 48px; }
 .favorite-form { margin: 0; }
 .btn-favorite { width: 44px; min-height: 42px; border: none; border-radius: 8px; color: #9ca3af; background: #f3f4f6; cursor: pointer; }
@@ -1102,7 +1113,7 @@ header .navbar {
 .profile-form input, .profile-form textarea { width: 100%; border: 1px solid #eadfd8; border-radius: 8px; padding: 11px 12px; font: inherit; }
 .profile-form textarea { min-height: 90px; resize: vertical; }
 .profile-subtitle { margin-top: 24px; }
-.favorite-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.favorite-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
 .favorite-card { display: grid; grid-template-columns: 110px 1fr; gap: 14px; padding: 14px; border: 1px solid #f0e5df; border-radius: 8px; background: #fffdf9; }
 .favorite-card img { width: 100%; height: 110px; object-fit: cover; border-radius: 8px; }
 .favorite-card h3 { color: var(--primary-color); }
@@ -1110,13 +1121,12 @@ header .navbar {
 .history-list { padding: 12px 14px; border-radius: 8px; background: #fff7e8; border: 1px solid #f0e5df; }
 .history-list strong { display: block; margin-bottom: 8px; color: var(--primary-color); }
 .history-list p { margin: 4px 0; font-size: 0.9rem; }
-@media screen and (max-width: 900px) { .filter-bar-extended { grid-template-columns: 1fr; } }
 @media screen and (max-width: 560px) { .favorite-card { grid-template-columns: 1fr; } .favorite-card img { height: 170px; } .pet-actions-three { grid-template-columns: 1fr; } .btn-favorite { width: 100%; } }
 
 .site-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 36px; padding: 20px max(22px, calc((100vw - 1200px) / 2)); background: var(--primary-color); color: #fff; font-size: 0.88rem; }
 .footer-brand { color: #fff; font-weight: 700; }
 .footer-contact-links { display: flex; flex-wrap: wrap; gap: 18px; }
-.footer-contact-links a { color: #f8d9a7; }
+.footer-contact-links a { color: #f8d9a7; min-width: 0; overflow-wrap: anywhere; }
 .footer-contact-links a i,
 .contact-modal-panel a i { width: 18px; margin-right: 7px; color: var(--secondary-color); }
 .footer-contact-links a span,

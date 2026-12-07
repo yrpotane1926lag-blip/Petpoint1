@@ -90,6 +90,7 @@
         /* Main Content */
         .content {
             flex: 1;
+            min-width: 0;
             margin-left: 260px; /* Offset for the fixed sidebar */
             padding: 40px;
         }
@@ -196,7 +197,7 @@
 
         .analysis-grid {
             display: grid;
-            grid-template-columns: repeat(3, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
             gap: 18px;
         }
 
@@ -335,7 +336,7 @@
 
         .pet-form {
             display: grid;
-            grid-template-columns: repeat(3, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
             gap: 16px;
         }
 

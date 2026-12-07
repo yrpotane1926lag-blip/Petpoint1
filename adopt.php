@@ -372,8 +372,8 @@ unset($_SESSION['flash_message']);
                 <label>Previous pet experience<textarea name="pet_experience" placeholder="Describe pets you have cared for before, or write None." required></textarea></label>
                 <label>Daily care plan<textarea name="care_plan" placeholder="Describe feeding, exercise, grooming, and veterinary care." required></textarea></label>
                 <label>Why do you want to adopt this pet?<textarea name="reason" required></textarea></label>
-                <label class="consent-label"><input type="checkbox" name="terms_accepted" value="1" required> I agree to the <a href="terms.php" class="open-policy-modal">Responsible Adoption Terms</a> and will provide lifelong care.</label>
-                <label class="consent-label"><input type="checkbox" name="privacy_consent" value="1" required> I agree to the <a href="terms.php" class="open-policy-modal">Privacy Policy</a> for adoption processing and recommendations.</label>
+                <label class="consent-label"><input type="checkbox" name="terms_accepted" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Responsible Adoption Terms</a> and will provide lifelong care.</span></label>
+                <label class="consent-label"><input type="checkbox" name="privacy_consent" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Privacy Policy</a> for adoption processing and recommendations.</span></label>
                 <button class="submit-btn" type="submit" name="submit_application">Submit Application</button>
             </form>
         </div>

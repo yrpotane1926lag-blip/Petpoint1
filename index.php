@@ -330,13 +330,19 @@ function isActiveForm($formName, $activeForm) {
                 });
                 ['googleSignInButtonLogin', 'googleSignInButtonSignup'].forEach((buttonId) => {
                     const button = document.getElementById(buttonId);
-                    if (button) {
+                    if (!button) return;
+                    let lastWidth = 0;
+                    new ResizeObserver(([entry]) => {
+                        const width = Math.min(340, Math.floor(entry.contentRect.width));
+                        if (width < 1 || width === lastWidth) return;
+                        lastWidth = width;
+                        button.replaceChildren();
                         google.accounts.id.renderButton(button, {
                             type: 'standard', theme: 'outline', size: 'large',
                             text: buttonId === 'googleSignInButtonSignup' ? 'signup_with' : 'signin_with', shape: 'pill',
-                            width: Math.min(340, Math.max(220, window.innerWidth - 72))
+                            width
                         });
-                    }
+                    }).observe(button);
                 });
             }
         </script>
