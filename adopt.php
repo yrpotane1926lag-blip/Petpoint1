@@ -2,6 +2,7 @@
 session_start();
 require_once 'config.php';
 require_once 'mailer.php';
+require_once __DIR__ . '/phone.php';
 
 if (!isset($_SESSION['email'])) {
     header("Location: index.php");
@@ -70,7 +71,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $petId = (int) $_POST['pet_id'];
         $userName = trim($_POST['user_name']);
-        $phone = trim($_POST['phone']);
+        $phone = normalizePhilippineMobile(is_string($_POST['phone'] ?? null) ? $_POST['phone'] : '');
+        if ($phone === null) {
+            $_SESSION['flash_message'] = 'Enter a Philippine mobile number in 09XXXXXXXXX or +639XXXXXXXXX format.';
+            header('Location: adopt.php#pets');
+            exit();
+        }
         $address = trim($_POST['address']);
         $reason = trim($_POST['reason']);
         $homeType = trim($_POST['home_type']);
@@ -419,7 +425,7 @@ unset($_SESSION['flash_message']);
                 <input type="hidden" name="adoption_submit_csrf" value="<?= e($_SESSION['adoption_submit_csrf']) ?>">
                 <input type="hidden" name="pet_id" id="adoptPetId">
                 <label>Name<input type="text" name="user_name" value="<?= e($_SESSION['name'] ?? '') ?>" required></label>
-                <label>Phone Number<input type="text" name="phone" pattern="[0-9+ -]{7,20}" required></label>
+                <label>Philippine mobile number<input type="tel" name="phone" autocomplete="tel" placeholder="09XXXXXXXXX or +639XXXXXXXXX" required></label>
                 <label>Address<textarea name="address" required></textarea></label>
                 <label>Home Type<select name="home_type" required><option value="">Select one</option><option value="House">House</option><option value="Apartment">Apartment</option><option value="Condo">Condo</option><option value="Other">Other</option></select></label>
                 <label>Do you have other pets?<select name="has_pets" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option></select></label>

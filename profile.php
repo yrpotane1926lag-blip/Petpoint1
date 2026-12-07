@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'config.php';
+require_once __DIR__ . '/phone.php';
 
 if (!isset($_SESSION['email'])) {
     header("Location: index.php");
@@ -15,7 +16,13 @@ unset($_SESSION['flash_message']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['update_profile'])) {
         $name = trim($_POST['name']);
-        $phone = trim($_POST['phone']);
+        $enteredPhone = $_POST['phone'] ?? '';
+        $phone = $enteredPhone === '' ? '' : (is_string($enteredPhone) ? normalizePhilippineMobile($enteredPhone) : null);
+        if ($phone === null) {
+            $_SESSION['flash_message'] = 'Enter a Philippine mobile number in 09XXXXXXXXX or +639XXXXXXXXX format.';
+            header('Location: profile.php');
+            exit();
+        }
         $address = trim($_POST['address']);
         $email = $_SESSION['email'];
         $stmt = $conn->prepare("UPDATE users SET name = ?, phone = ?, address = ? WHERE email = ?");
@@ -123,7 +130,7 @@ $favorites = $favoritesStmt->get_result();
     <section class="profile-grid">
         <article class="profile-panel"><h2>Account Details</h2><dl class="profile-details-list"><div><dt>Name</dt><dd><?= e($profileName) ?></dd></div><div><dt>Email</dt><dd><?= e($profileEmail) ?></dd></div><div><dt>Phone</dt><dd><?= e($profilePhone ?: 'Not set') ?></dd></div><div><dt>Address</dt><dd><?= e($profileAddress ?: 'Not set') ?></dd></div><div><dt>Role</dt><dd><?= e($profileRole) ?></dd></div><div><dt>Registered</dt><dd><?= e($createdAt) ?></dd></div></dl><div class="profile-actions"><a href="adopt.php#pets">Browse Pets</a><?php if ($profileRole === 'ADMIN'): ?><a href="admin.php">Admin Dashboard</a><?php endif; ?></div></article>
 
-        <article class="profile-panel"><h2>Edit Profile</h2><form method="post" class="profile-form"><label>Name<input type="text" name="name" value="<?= e($profileName) ?>" required></label><label>Phone<input type="text" name="phone" value="<?= e($profilePhone) ?>"></label><label>Address<textarea name="address"><?= e($profileAddress) ?></textarea></label><button class="submit-btn" type="submit" name="update_profile">Save Profile</button></form><h2 class="profile-subtitle">Change Password</h2><form method="post" class="profile-form"><label>Current Password<input type="password" name="current_password" required></label><label>New Password<input type="password" name="new_password" minlength="6" required></label><button class="submit-btn" type="submit" name="update_password">Update Password</button></form></article>
+        <article class="profile-panel"><h2>Edit Profile</h2><form method="post" class="profile-form"><label>Name<input type="text" name="name" value="<?= e($profileName) ?>" required></label><label>Philippine mobile number<input type="tel" name="phone" autocomplete="tel" placeholder="09XXXXXXXXX or +639XXXXXXXXX" value="<?= e($profilePhone) ?>"></label><label>Address<textarea name="address"><?= e($profileAddress) ?></textarea></label><button class="submit-btn" type="submit" name="update_profile">Save Profile</button></form><h2 class="profile-subtitle">Change Password</h2><form method="post" class="profile-form"><label>Current Password<input type="password" name="current_password" required></label><label>New Password<input type="password" name="new_password" minlength="6" required></label><button class="submit-btn" type="submit" name="update_password">Update Password</button></form></article>
     </section>
 
     <section class="profile-panel profile-wide" id="favorites"><h2>Favorite Pets</h2><div class="favorite-grid"><?php if ($favorites->num_rows === 0): ?><p class="profile-empty">No favorite pets yet.</p><?php endif; ?><?php while ($pet = $favorites->fetch_assoc()): ?><article class="favorite-card"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"><div><h3><?= e($pet['name']) ?></h3><p><?= e($pet['type']) ?> &bull; <?= e($pet['breed']) ?> &bull; <?= e($pet['gender']) ?></p><span class="status-tag <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span><form method="post"><input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>"><button class="btn-delete" name="remove_favorite" type="submit">Remove</button></form></div></article><?php endwhile; ?></div></section>
