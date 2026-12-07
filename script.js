@@ -13,7 +13,31 @@ menuCloseButton.addEventListener("click",() => menuOpenButton.click());
 const loginTriggers = document.querySelectorAll(".login-btn, [data-open-login]");
 const hidePopupBtn = document.querySelector(".form-popup .close-btn");
 const formPopup = document.querySelector(".form-popup");
+const passwordToggles = Array.from(document.querySelectorAll(".password-toggle"), (button) => ({
+    button,
+    input: document.getElementById(button.getAttribute("aria-controls")),
+    icon: button.querySelector("i")
+}));
+
+function setPasswordVisibility({ button, input, icon }, visible) {
+    input.type = visible ? "text" : "password";
+    const label = visible ? "Hide password" : "Show password";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    icon.classList.toggle("fa-eye", !visible);
+    icon.classList.toggle("fa-eye-slash", visible);
+}
+
+for (const control of passwordToggles) {
+    control.button.addEventListener("click", () => setPasswordVisibility(control, control.input.type === "password"));
+}
+
+function maskPasswords() {
+    passwordToggles.forEach((control) => setPasswordVisibility(control, false));
+}
+
 function setAuthView(view) {
+    maskPasswords();
     formPopup.classList.toggle("show-signup", view === "signup");
     formPopup.classList.toggle("show-reset", view === "reset");
     formPopup.scrollTop = 0;
@@ -27,7 +51,10 @@ loginTriggers.forEach((trigger) => {
     });
 });
 // hide popup
-hidePopupBtn.addEventListener("click", () => document.body.classList.remove("show-popup"));
+hidePopupBtn.addEventListener("click", () => {
+    maskPasswords();
+    document.body.classList.remove("show-popup");
+});
 document.querySelectorAll("[data-auth-view]").forEach(link => {
     link.addEventListener("click", (e) => {
         e.preventDefault();

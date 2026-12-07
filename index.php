@@ -119,7 +119,10 @@ function isActiveForm($formName, $activeForm) {
                     </div>
                     <div class="input-field">
                         <label for="loginPassword">Password</label>
-                        <input id="loginPassword" type="password" name="password" autocomplete="current-password" required>
+                        <div class="password-field">
+                            <input id="loginPassword" type="password" name="password" autocomplete="current-password" required>
+                            <button class="password-toggle" type="button" aria-controls="loginPassword" aria-label="Show password" title="Show password"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                        </div>
                     </div>
                     <button type="submit" name="login">Log In</button>
                 </form>
@@ -163,7 +166,10 @@ function isActiveForm($formName, $activeForm) {
                     </div>
                      <div class="input-field">
                         <label for="signupPassword">Create password</label>
-                        <input id="signupPassword" type="password" name="password" autocomplete="new-password" required>
+                        <div class="password-field">
+                            <input id="signupPassword" type="password" name="password" autocomplete="new-password" required>
+                            <button class="password-toggle" type="button" aria-controls="signupPassword" aria-label="Show password" title="Show password"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                        </div>
                     </div>
                     <input type="hidden" name="role" value="USER">
                     <div class="policy-text">
