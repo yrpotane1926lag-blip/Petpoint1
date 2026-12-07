@@ -132,6 +132,15 @@ function initializePetPointTables(mysqli $conn): void
     ensureColumn($conn, 'adoption_applications', 'privacy_consent', "privacy_consent TINYINT(1) NOT NULL DEFAULT 0 AFTER terms_accepted");
 
     $conn->query("
+        CREATE TABLE IF NOT EXISTS adoption_id_proofs (
+            application_id INT NOT NULL PRIMARY KEY,
+            content_type VARCHAR(40) NOT NULL,
+            document MEDIUMBLOB NOT NULL,
+            FOREIGN KEY (application_id) REFERENCES adoption_applications(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB
+    ");
+
+    $conn->query("
         CREATE TABLE IF NOT EXISTS application_status_history (
             id INT AUTO_INCREMENT PRIMARY KEY,
             application_id INT NOT NULL,

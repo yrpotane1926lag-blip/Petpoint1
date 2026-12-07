@@ -11,6 +11,7 @@ if (!isset($_SESSION['email'])) {
 $contactEmail = "yrpotane1926lag@student.fatima.edu.ph";
 $contactNumber = "09123456789";
 $userEmail = $_SESSION['email'];
+$_SESSION['adoption_submit_csrf'] ??= bin2hex(random_bytes(32));
 
 function e(string $value): string
 {
@@ -62,6 +63,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (isset($_POST['submit_application'])) {
+        $csrf = $_POST['adoption_submit_csrf'] ?? '';
+        if (!is_string($csrf) || !hash_equals($_SESSION['adoption_submit_csrf'], $csrf)) {
+            http_response_code(403);
+            exit('Reload the application form and try again.');
+        }
         $petId = (int) $_POST['pet_id'];
         $userName = trim($_POST['user_name']);
         $phone = trim($_POST['phone']);
@@ -101,24 +107,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         }
 
-        $stmt = $conn->prepare("
-            INSERT INTO adoption_applications
-                (pet_id, user_email, user_name, phone, address, reason, home_type, has_pets, applicant_age, housing_status, landlord_permission, household_details, pet_experience, care_plan, terms_accepted, privacy_consent)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ");
-        $stmt->bind_param("isssssssisssssii", $petId, $userEmail, $userName, $phone, $address, $reason, $homeType, $hasPets, $applicantAge, $housingStatus, $landlordPermission, $householdDetails, $petExperience, $carePlan, $termsAccepted, $privacyConsent);
-        $stmt->execute();
-        $applicationId = $conn->insert_id;
+        $idFile = $_FILES['id_proof'] ?? [];
+        $idPath = $idFile['tmp_name'] ?? '';
+        $idDocument = false;
+        $idType = false;
+        if (($idFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK
+            && is_string($idPath) && is_uploaded_file($idPath)
+            && ($idFile['size'] ?? 0) > 0 && $idFile['size'] <= 2 * 1024 * 1024) {
+            $idType = mime_content_type($idPath);
+            if (in_array($idType, ['image/jpeg', 'image/png', 'application/pdf'], true)) {
+                $idDocument = file_get_contents($idPath);
+            }
+        }
+        if ($idDocument === false || $idDocument === '') {
+            $_SESSION['flash_message'] = 'Upload one valid ID as a JPG, PNG, or PDF (maximum 2 MB).';
+            header('Location: adopt.php#pets');
+            exit();
+        }
 
-        $trackStmt = $conn->prepare("INSERT INTO user_pet_interactions (user_email, pet_id, interaction_type, points) VALUES (?, ?, 'application', 6)");
-        $trackStmt->bind_param("si", $userEmail, $petId);
-        $trackStmt->execute();
+        try {
+            $conn->begin_transaction();
+            $stmt = $conn->prepare("
+                INSERT INTO adoption_applications
+                    (pet_id, user_email, user_name, phone, address, reason, home_type, has_pets, applicant_age, housing_status, landlord_permission, household_details, pet_experience, care_plan, terms_accepted, privacy_consent)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stmt->bind_param("isssssssisssssii", $petId, $userEmail, $userName, $phone, $address, $reason, $homeType, $hasPets, $applicantAge, $housingStatus, $landlordPermission, $householdDetails, $petExperience, $carePlan, $termsAccepted, $privacyConsent);
+            $stmt->execute();
+            $applicationId = $conn->insert_id;
 
-        $historyStmt = $conn->prepare("INSERT INTO application_status_history (application_id, status, notes, changed_by) VALUES (?, 'Pending', 'Application submitted by user.', ?)");
-        $historyStmt->bind_param("is", $applicationId, $userEmail);
-        $historyStmt->execute();
+            $proof = $conn->prepare("INSERT INTO adoption_id_proofs (application_id, content_type, document) VALUES (?, ?, ?)");
+            $blob = null;
+            $proof->bind_param("isb", $applicationId, $idType, $blob);
+            $proof->send_long_data(2, $idDocument);
+            $proof->execute();
 
-        $conn->query("UPDATE pets SET status = 'Pending' WHERE id = {$petId} AND status = 'Available'");
+            $trackStmt = $conn->prepare("INSERT INTO user_pet_interactions (user_email, pet_id, interaction_type, points) VALUES (?, ?, 'application', 6)");
+            $trackStmt->bind_param("si", $userEmail, $petId);
+            $trackStmt->execute();
+
+            $historyStmt = $conn->prepare("INSERT INTO application_status_history (application_id, status, notes, changed_by) VALUES (?, 'Pending', 'Application submitted by user.', ?)");
+            $historyStmt->bind_param("is", $applicationId, $userEmail);
+            $historyStmt->execute();
+
+            $conn->query("UPDATE pets SET status = 'Pending' WHERE id = {$petId} AND status = 'Available'");
+            $conn->commit();
+        } catch (mysqli_sql_exception $exception) {
+            $conn->rollback();
+            error_log('[PetPoint] Adoption application save failed (database error ' . $exception->getCode() . ').');
+            $_SESSION['flash_message'] = 'Your application was not saved. Please try again.';
+            header('Location: adopt.php#pets');
+            exit();
+        }
 
         $petStmt = $conn->prepare("SELECT name, breed, type FROM pets WHERE id = ?");
         $petStmt->bind_param("i", $petId);
@@ -358,7 +398,8 @@ unset($_SESSION['flash_message']);
             <button class="modal-close" type="button" data-close-modal>&times;</button>
             <h2>Adoption Application</h2>
             <p class="modal-subtitle" id="adoptPetName"></p>
-            <form method="post" action="adopt.php">
+            <form method="post" action="adopt.php" enctype="multipart/form-data">
+                <input type="hidden" name="adoption_submit_csrf" value="<?= e($_SESSION['adoption_submit_csrf']) ?>">
                 <input type="hidden" name="pet_id" id="adoptPetId">
                 <label>Name<input type="text" name="user_name" value="<?= e($_SESSION['name'] ?? '') ?>" required></label>
                 <label>Phone Number<input type="text" name="phone" pattern="[0-9+ -]{7,20}" required></label>
@@ -372,6 +413,10 @@ unset($_SESSION['flash_message']);
                 <label>Previous pet experience<textarea name="pet_experience" placeholder="Describe pets you have cared for before, or write None." required></textarea></label>
                 <label>Daily care plan<textarea name="care_plan" placeholder="Describe feeding, exercise, grooming, and veterinary care." required></textarea></label>
                 <label>Why do you want to adopt this pet?<textarea name="reason" required></textarea></label>
+                <label>Proof of identity
+                    <input type="file" name="id_proof" accept=".jpg,.jpeg,.png,.pdf" aria-describedby="id-proof-help" required>
+                    <small id="id-proof-help">Upload one valid ID (JPG, PNG, or PDF; up to 2 MB). Only authorized administrators can download it for identity verification.</small>
+                </label>
                 <label class="consent-label"><input type="checkbox" name="terms_accepted" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Responsible Adoption Terms</a> and will provide lifelong care.</span></label>
                 <label class="consent-label"><input type="checkbox" name="privacy_consent" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Privacy Policy</a> for adoption processing and recommendations.</span></label>
                 <button class="submit-btn" type="submit" name="submit_application">Submit Application</button>
@@ -409,7 +454,7 @@ unset($_SESSION['flash_message']);
             <p class="policy-modal-kicker">PetPoint policy</p>
             <h2 id="policyModalTitle">Terms and Privacy Policy</h2>
             <h3>Responsible Adoption</h3><p>Applicants must provide truthful information and commit to safe shelter, food, veterinary care, exercise, and responsible lifelong care. Pets must not be abandoned, harmed, or resold.</p>
-            <h3>Information We Collect</h3><p>PetPoint collects account, contact, and adoption application information only when needed for adoption management.</p>
+            <h3>Information We Collect</h3><p>PetPoint collects account, contact, and adoption application information only when needed for adoption management. Adoption applications include an ID document for identity verification by authorized administrators.</p>
             <h3>How We Use Information</h3><p>Information is used to process applications, contact applicants, manage pet records, and provide account features. Only authorized administrators can review adoption records.</p>
             <h3>Recommendations</h3><p>PetPoint may use pet views, favorites, and applications to suggest similar available pets. Recommendations never automatically approve or reject an adoption application.</p>
             <h3>Data Protection</h3><p>Passwords are securely hashed. The system uses role-based access and prepared database queries to help protect records.</p>

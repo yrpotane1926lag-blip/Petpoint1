@@ -54,6 +54,30 @@ function uploadPetImage(array $file, string $fallback): string
     return $fallback;
 }
 
+if (isset($_GET['download_id_proof'])) {
+    $applicationId = filter_var($_GET['download_id_proof'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
+    if ($applicationId === false) {
+        http_response_code(400);
+        exit('Invalid application.');
+    }
+    $stmt = $conn->prepare("SELECT content_type, document FROM adoption_id_proofs WHERE application_id = ?");
+    $stmt->bind_param("i", $applicationId);
+    $stmt->execute();
+    $proof = $stmt->get_result()->fetch_assoc();
+    if (!$proof) {
+        http_response_code(404);
+        exit('No ID was uploaded for this application.');
+    }
+    $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'application/pdf' => 'pdf'][$proof['content_type']] ?? 'bin';
+    logAdminActivity($conn, 'Downloaded ID proof', "Application ID {$applicationId}");
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="application-' . $applicationId . '-id.' . $extension . '"');
+    echo $proof['document'];
+    exit();
+}
+
 if (isset($_GET['export']) && $_GET['export'] === 'applications') {
     logAdminActivity($conn, 'Exported adoption applications', 'Downloaded CSV report.');
     header('Content-Type: text/csv; charset=utf-8');
@@ -256,6 +280,7 @@ if (isset($_GET['edit_pet'])) {
 
 $pets = $conn->query("SELECT * FROM pets ORDER BY created_at DESC");
 $applications = $conn->query("SELECT aa.*, p.name AS pet_name, p.type, p.breed,
+    EXISTS (SELECT 1 FROM adoption_id_proofs proof WHERE proof.application_id = aa.id) AS has_id_proof,
     (SELECT COUNT(*)
      FROM adoption_applications prior
      WHERE LOWER(TRIM(prior.user_email)) = LOWER(TRIM(aa.user_email))
@@ -390,6 +415,8 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                                         </div>
                                         <p class="screening-applicant"><?= e($request['user_name']) ?> &middot; <?= e($request['pet_name']) ?></p>
                                         <dl class="screening-answers">
+                                            <dt>Proof of identity</dt>
+                                            <dd><?php if ($request['has_id_proof']): ?><a href="admin.php?download_id_proof=<?= $requestId ?>">Download uploaded ID</a><?php else: ?>No ID on file<?php endif; ?></dd>
                                             <dt>Reason for adopting</dt><dd><?= e($request['reason']) ?></dd>
                                             <dt>Previous adoptions</dt>
                                             <dd>

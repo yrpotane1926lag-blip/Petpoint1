@@ -62,6 +62,13 @@ CREATE TABLE IF NOT EXISTS adoption_applications (
     CONSTRAINT fk_adoption_pet FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS adoption_id_proofs (
+    application_id INT NOT NULL PRIMARY KEY,
+    content_type VARCHAR(40) NOT NULL,
+    document MEDIUMBLOB NOT NULL,
+    FOREIGN KEY (application_id) REFERENCES adoption_applications(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS application_status_history (
     id INT AUTO_INCREMENT PRIMARY KEY,
     application_id INT NOT NULL,

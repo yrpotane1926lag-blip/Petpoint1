@@ -32,6 +32,7 @@ session_start();
             <p>PetPoint collects only information needed for account creation and adoption processing, including name, email address, phone number, address, household information, and adoption questionnaire answers.</p>
 
             <h2>How Information Is Used</h2>
+            <p>Adoption applications require one ID document to verify the applicant's identity. It is available only to authorized administrators and is not attached to notification emails.</p>
             <p>Information is used only to process adoption applications, contact applicants, manage pet records, provide account features, and improve relevant pet recommendations. Only authorized administrators can review adoption records.</p>
 
             <h2>Recommendation Data</h2>

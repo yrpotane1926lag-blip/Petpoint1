@@ -280,7 +280,7 @@ function isActiveForm($formName, $activeForm) {
             <p class="policy-modal-kicker">PetPoint policy</p>
             <h2 id="policyModalTitle">Terms and Privacy Policy</h2>
             <h3>Responsible Adoption</h3><p>Applicants must provide truthful information and commit to safe shelter, food, veterinary care, exercise, and responsible lifelong care. Pets must not be abandoned, harmed, or resold.</p>
-            <h3>Information We Collect</h3><p>PetPoint collects account, contact, and adoption application information only when it is needed for adoption management.</p>
+            <h3>Information We Collect</h3><p>PetPoint collects account, contact, and adoption application information only when it is needed for adoption management. Adoption applications include an ID document for identity verification by authorized administrators.</p>
             <h3>How We Use Information</h3><p>Information is used to process applications, contact applicants, manage pet records, and provide account features. Only authorized administrators can review adoption records.</p>
             <h3>Recommendations</h3><p>PetPoint may use pet views, favorites, and applications to suggest similar available pets. Recommendations do not automatically approve or reject an adoption application.</p>
             <h3>Data Protection</h3><p>Passwords are securely hashed. The system uses role-based access and prepared database queries to help protect records.</p>
