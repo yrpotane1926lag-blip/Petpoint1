@@ -250,12 +250,12 @@ unset($_SESSION['flash_message']);
             <a href="index.php" class="nav-logo"><h2 class="logo-text">PetPoint</h2></a>
             <ul class="nav-menu">
                 <button id="menu-close-button" class="fas fa-times"></button>
-                <li class="nav-item"><a href="index.php#home" class="nav-link">Home</a></li>
-                <li class="nav-item"><a href="index.php#about" class="nav-link">About</a></li>
-                <li class="nav-item"><a href="#pets" class="nav-link">Pets</a></li>
-                <li class="nav-item"><a href="profile.php" class="nav-link">My Profile</a></li>
-                <li class="nav-item"><a href="terms.php" class="nav-link open-policy-modal">Terms</a></li>
-                <li class="nav-item"><a href="#contact" class="nav-link open-contact-modal">Contact Us</a></li>
+                <li class="nav-item"><a href="index.php#home" class="nav-link">🐾Home</a></li>
+                <li class="nav-item"><a href="index.php#about" class="nav-link">🐾About</a></li>
+                <li class="nav-item"><a href="#pets" class="nav-link">🐾Pets</a></li>
+                <li class="nav-item"><a href="profile.php" class="nav-link">🐾My Profile</a></li>
+                <li class="nav-item"><a href="terms.php" class="nav-link open-policy-modal">🐾Terms</a></li>
+                <li class="nav-item"><a href="#contact" class="nav-link open-contact-modal">🐾Contact Us</a></li>
             </ul>
             <div class="nav-auth">
                 <span class="user-name"><?= e($_SESSION['name'] ?? 'User') ?></span>
