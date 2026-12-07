@@ -70,9 +70,9 @@ function isActiveForm($formName, $activeForm) {
                 </li>
                 <li class="nav-item">
                     <?php if (isset($_SESSION['email'])): ?>
-                        <a href="adopt.php#pets" class="nav-link">Pets</a>
+                        <a href="adopt.php#pets" class="nav-link">🐾Pets</a>
                     <?php else: ?>
-                        <button type="button" class="nav-link" data-open-login>Pets</button>
+                        <button type="button" class="nav-link" data-open-login>🐾Pets</button>
                     <?php endif; ?>
                 </li>
                 <li class="nav-item">
