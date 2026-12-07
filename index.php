@@ -182,7 +182,11 @@ function isActiveForm($formName, $activeForm) {
                     <h3 class="subtitle">Find your perfect companion and give a pet a loving home.</h3>
                     <p class="descript">Welcome to our 🐾PetPoint paradise, where you can adopt pets you want.</p>
                     <div class="buttons">
-                        <a href="adopt.php" class="button adopt-me">Adopt me!</a>
+                        <?php if (isset($_SESSION['email'])): ?>
+                            <a href="adopt.php" class="button adopt-me">Adopt me!</a>
+                        <?php else: ?>
+                            <button type="button" class="button adopt-me" data-open-login>Adopt me!</button>
+                        <?php endif; ?>
                         <a href="#contact" class="button contact-us open-contact-modal">Contact Us</a>
                     </div>
                 </div>

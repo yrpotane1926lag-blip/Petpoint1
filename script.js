@@ -10,16 +10,20 @@ menuOpenButton.addEventListener("click", () => {
 menuCloseButton.addEventListener("click",() => menuOpenButton.click());
 
 // login/Signup
-const showPopupBtn = document.querySelector(".login-btn");
+const loginTriggers = document.querySelectorAll(".login-btn, [data-open-login]");
 const hidePopupBtn = document.querySelector(".form-popup .close-btn");
 const formPopup = document.querySelector(".form-popup");
 const loginSignupLink = document.querySelectorAll(".form-box .bottom-link a");
 // show popup
-showPopupBtn.addEventListener("click", () => {
-    document.body.classList.toggle("show-popup");
+loginTriggers.forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+        document.body.classList.remove("show-mobile-menu");
+        formPopup.classList.remove("show-signup");
+        document.body.classList.add("show-popup");
+    });
 });
 // hide popup
-hidePopupBtn.addEventListener("click",() => showPopupBtn.click());
+hidePopupBtn.addEventListener("click", () => document.body.classList.remove("show-popup"));
 loginSignupLink.forEach(link => {
     link.addEventListener("click", (e) => {
         e.preventDefault();
