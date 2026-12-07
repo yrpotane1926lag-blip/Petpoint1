@@ -21,7 +21,7 @@ function sendPetPointMail(string $to, string $subject, string $body, ?string $re
     }
 
     try {
-        $mail = new PHPMailer\\PHPMailer\\PHPMailer(true);
+        $mail = new PHPMailer\PHPMailer\PHPMailer(true);
         $mail->isSMTP();
         $mail->Timeout = 8;
         $mail->Timelimit = 12;
