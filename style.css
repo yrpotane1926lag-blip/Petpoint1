@@ -475,6 +475,13 @@ form button { /* login */
     border-radius: var(--border-radius-m);
     background: var(--secondary-color);
     font-weight: var(--font-weight-medium);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1.2;
+    min-height: 46px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     transition: 0.3s ease;
 }
 
