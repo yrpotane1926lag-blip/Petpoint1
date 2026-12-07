@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $userName = trim($_POST['user_name']);
         $phone = normalizePhilippineMobile(is_string($_POST['phone'] ?? null) ? $_POST['phone'] : '');
         if ($phone === null) {
-            $_SESSION['flash_message'] = 'Enter a Philippine mobile number in 09XXXXXXXXX or +639XXXXXXXXX format.';
+            $_SESSION['flash_message'] = 'Enter the 10 digits after +63, starting with 9.';
             header('Location: adopt.php#pets');
             exit();
         }
@@ -425,7 +425,7 @@ unset($_SESSION['flash_message']);
                 <input type="hidden" name="adoption_submit_csrf" value="<?= e($_SESSION['adoption_submit_csrf']) ?>">
                 <input type="hidden" name="pet_id" id="adoptPetId">
                 <label>Name<input type="text" name="user_name" value="<?= e($_SESSION['name'] ?? '') ?>" required></label>
-                <label>Philippine mobile number<input type="tel" name="phone" autocomplete="tel" placeholder="09XXXXXXXXX or +639XXXXXXXXX" required></label>
+                <label>Philippine mobile number<span class="phone-field"><span class="phone-prefix">+63</span><input type="tel" name="phone" inputmode="numeric" autocomplete="off" pattern="9[0-9]{9}" maxlength="10" placeholder="9123456789" title="Enter 10 digits starting with 9" required></span></label>
                 <label>Address<textarea name="address" required></textarea></label>
                 <label>Home Type<select name="home_type" required><option value="">Select one</option><option value="House">House</option><option value="Apartment">Apartment</option><option value="Condo">Condo</option><option value="Other">Other</option></select></label>
                 <label>Do you have other pets?<select name="has_pets" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option></select></label>

@@ -1111,6 +1111,9 @@ header .navbar {
 .profile-form { display: grid; gap: 12px; }
 .profile-form label { display: grid; gap: 6px; color: var(--primary-color); font-weight: 700; }
 .profile-form input, .profile-form textarea { width: 100%; border: 1px solid #eadfd8; border-radius: 8px; padding: 11px 12px; font: inherit; }
+.phone-field { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.phone-prefix { display: flex; align-items: center; padding: 0 12px; border: 1px solid #ddd; border-inline-end: 0; border-radius: 8px 0 0 8px; background: #f6f2ef; }
+.phone-field input[type="tel"] { min-width: 0; border-radius: 0 8px 8px 0; }
 .profile-form textarea { min-height: 90px; resize: vertical; }
 .profile-subtitle { margin-top: 24px; }
 .favorite-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
