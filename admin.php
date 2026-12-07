@@ -168,6 +168,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ksort($decisions, SORT_NUMERIC);
             $changed = [];
             $affectedPets = [];
+            $newSelections = [];
+            $autoRejected = 0;
             try {
                 $conn->begin_transaction();
                 if ($decisions) {
@@ -199,22 +201,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $history->bind_param("isss", $id, $status, $notes, $changedBy);
                     $history->execute();
                     logAdminActivity($conn, 'Updated application decision', "Application ID {$id}: {$status}");
-                    $changed[] = [$application, $status, $notes];
+                    $changed[$id] = [$application, $status, $notes, false];
                     if ($status !== $application['status']) {
                         $affectedPets[$application['pet_id']] = true;
+                        if (in_array($status, ['Approved', 'Completed'], true)
+                            && !in_array($application['status'], ['Approved', 'Completed'], true)) {
+                            $newSelections[$application['pet_id']] = $application['pet_name'];
+                        }
                     }
                 }
 
-                $petDecision = $conn->prepare("SELECT status FROM adoption_applications WHERE pet_id = ? FOR UPDATE");
+                $petDecision = $conn->prepare("SELECT id, status, user_email, user_name FROM adoption_applications WHERE pet_id = ? FOR UPDATE");
                 $updatePet = $conn->prepare("UPDATE pets SET status = ? WHERE id = ?");
+                $reject = $conn->prepare("UPDATE adoption_applications SET status = 'Rejected' WHERE id = ?");
+                $rejectedStatus = 'Rejected';
+                $rejectionReason = 'Another applicant was selected for this pet.';
                 foreach (array_keys($affectedPets) as $petId) {
                     $petDecision->bind_param("i", $petId);
                     $petDecision->execute();
-                    $statuses = array_count_values(array_column($petDecision->get_result()->fetch_all(MYSQLI_ASSOC), 'status'));
+                    $applicationsForPet = $petDecision->get_result()->fetch_all(MYSQLI_ASSOC);
+                    $statuses = array_count_values(array_column($applicationsForPet, 'status'));
                     $chosen = ($statuses['Approved'] ?? 0) + ($statuses['Completed'] ?? 0);
                     $queued = ($statuses['Pending'] ?? 0) + ($statuses['Under Review'] ?? 0);
                     if ($chosen > 1) {
                         throw new DomainException("Only one applicant can be selected per pet (pet #{$petId}). No decisions were saved.");
+                    }
+                    if ($chosen === 1 && isset($newSelections[$petId])) {
+                        foreach ($applicationsForPet as $other) {
+                            if (!in_array($other['status'], ['Pending', 'Under Review'], true)) {
+                                continue;
+                            }
+                            $otherId = (int) $other['id'];
+                            $reject->bind_param("i", $otherId);
+                            $reject->execute();
+                            $history->bind_param("isss", $otherId, $rejectedStatus, $rejectionReason, $changedBy);
+                            $history->execute();
+                            logAdminActivity($conn, 'Closed queued application', "Application ID {$otherId}: Rejected");
+                            $other['pet_name'] = $newSelections[$petId];
+                            $changed[$otherId] = [$other, $rejectedStatus, '', true];
+                            $autoRejected++;
+                        }
                     }
                     $petStatus = $chosen ? 'Adopted' : ($queued ? 'Pending' : 'Available');
                     $updatePet->bind_param("si", $petStatus, $petId);
@@ -222,6 +248,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $conn->commit();
                 $flash = $changed ? count($changed) . ' decision(s) saved.' : 'No decisions changed.';
+                if ($autoRejected) {
+                    $flash .= " {$autoRejected} queued application(s) automatically rejected.";
+                }
             } catch (DomainException $exception) {
                 $conn->rollback();
                 $changed = [];
@@ -234,10 +263,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $failedEmails = 0;
-            foreach ($changed as [$application, $status, $notes]) {
-                $saved = sendPetPointMail($application['user_email'], "PetPoint Adoption Application {$status}",
-                    "Hello {$application['user_name']},\n\nYour adoption application for {$application['pet_name']} is now {$status}.\n\n"
-                    . ($notes !== '' ? "Admin note: {$notes}\n\n" : '') . "Thank you,\nPetPoint");
+            foreach ($changed as [$application, $status, $notes, $automatic]) {
+                $message = $automatic
+                    ? "Thank you for applying to adopt {$application['pet_name']}. Another applicant was selected, so your application has been closed."
+                    : "Your adoption application for {$application['pet_name']} is now {$status}."
+                        . ($notes !== '' ? "\n\nAdmin note: {$notes}" : '');
+                try {
+                    $saved = sendPetPointMail($application['user_email'], "PetPoint Adoption Application {$status}",
+                        "Hello {$application['user_name']},\n\n{$message}\n\nThank you,\nPetPoint");
+                } catch (Throwable $exception) {
+                    error_log('[PetPoint admin] Application notification failed: ' . get_class($exception));
+                    $saved = false;
+                }
                 if (!$saved) {
                     $failedEmails++;
                 }
@@ -503,6 +540,12 @@ for (const { status, notes } of decisionRows) {
 decisionForm.addEventListener('submit', (event) => {
     const changes = decisionRows.filter(hasEdits);
     if (!changes.length) {
+        event.preventDefault();
+        return;
+    }
+    const selected = ["Approved", "Completed"];
+    if (changes.some(({ status, initialStatus }) => selected.includes(status.value) && !selected.includes(initialStatus))
+        && !window.confirm("Selecting an adopter will reject the remaining applications for that pet and notify those applicants by email. Save decisions?")) {
         event.preventDefault();
         return;
     }
