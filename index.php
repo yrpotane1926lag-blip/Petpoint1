@@ -76,7 +76,7 @@ function isActiveForm($formName, $activeForm) {
                     <?php endif; ?>
                 </li>
                 <li class="nav-item">
-                    <a href="#contact" class="nav-link open-contact-modal">Contact</a>
+                    <a href="#contact" class="nav-link open-contact-modal">🐾Contact</a>
                 </li>
                 <?php if (!isset($_SESSION['email'])): ?>
                     <button type="button" class="login-btn">LOGIN</button>
