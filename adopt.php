@@ -96,17 +96,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         }
 
-        $duplicateStmt = $conn->prepare("SELECT id, status FROM adoption_applications WHERE pet_id = ? AND user_email = ? AND status IN ('Pending', 'Under Review', 'Approved') LIMIT 1");
-        $duplicateStmt->bind_param("is", $petId, $userEmail);
-        $duplicateStmt->execute();
-        $duplicate = $duplicateStmt->get_result()->fetch_assoc();
-
-        if ($duplicate) {
-            $_SESSION['flash_message'] = "You already have an active application for this pet. Current status: {$duplicate['status']}.";
-            header("Location: profile.php");
-            exit();
-        }
-
         $idFile = $_FILES['id_proof'] ?? [];
         $idPath = $idFile['tmp_name'] ?? '';
         $idDocument = false;
@@ -127,6 +116,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         try {
             $conn->begin_transaction();
+            // Serialize applications and admin selections for this pet.
+            $petLookup = $conn->prepare("SELECT name, breed, type, status FROM pets WHERE id = ? FOR UPDATE");
+            $petLookup->execute([$petId]);
+            $pet = $petLookup->get_result()->fetch_assoc();
+            if (!$pet || !in_array($pet['status'], ['Available', 'Pending'], true)) {
+                $conn->rollback();
+                $_SESSION['flash_message'] = 'This pet is no longer accepting applications.';
+                header('Location: adopt.php#pets');
+                exit();
+            }
+            $active = $conn->prepare("SELECT status FROM adoption_applications WHERE pet_id = ?
+                AND (status IN ('Approved', 'Completed') OR (user_email = ? AND status IN ('Pending', 'Under Review')))
+                ORDER BY status IN ('Approved', 'Completed') DESC LIMIT 1");
+            $active->execute([$petId, $userEmail]);
+            if ($existing = $active->get_result()->fetch_assoc()) {
+                $conn->rollback();
+                $alreadyQueued = in_array($existing['status'], ['Pending', 'Under Review'], true);
+                $_SESSION['flash_message'] = $alreadyQueued
+                    ? 'You already have an application in this queue.'
+                    : 'This pet is no longer accepting applications.';
+                header($alreadyQueued ? 'Location: profile.php' : 'Location: adopt.php#pets');
+                exit();
+            }
             $stmt = $conn->prepare("
                 INSERT INTO adoption_applications
                     (pet_id, user_email, user_name, phone, address, reason, home_type, has_pets, applicant_age, housing_status, landlord_permission, household_details, pet_experience, care_plan, terms_accepted, privacy_consent)
@@ -160,11 +172,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         }
 
-        $petStmt = $conn->prepare("SELECT name, breed, type FROM pets WHERE id = ?");
-        $petStmt->bind_param("i", $petId);
-        $petStmt->execute();
-        $pet = $petStmt->get_result()->fetch_assoc();
-
         $subject = "New PetPoint Adoption Application";
         $message = "New adoption application\n\n"
             . "Pet: {$pet['name']} ({$pet['type']} - {$pet['breed']})\n"
@@ -183,7 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             . "Reason:\n{$reason}\n";
         sendPetPointMail($contactEmail, $subject, $message, $userEmail);
 
-        $_SESSION['flash_message'] = 'Application submitted successfully.';
+        $_SESSION['flash_message'] = 'Application submitted. You are in the queue for admin review.';
         header("Location: profile.php");
         exit();
     }
@@ -232,6 +239,13 @@ while ($pet = $pets->fetch_assoc()) {
     }
 }
 $adoptedPetRows ??= [];
+
+$queuedPets = [];
+$queueStmt = $conn->prepare("SELECT pet_id FROM adoption_applications WHERE user_email = ? AND status IN ('Pending', 'Under Review')");
+$queueStmt->execute([$userEmail]);
+foreach ($queueStmt->get_result() as $queued) {
+    $queuedPets[(int) $queued['pet_id']] = true;
+}
 
 $favoriteRows = [];
 $favoriteStmt = $conn->prepare("SELECT pet_id FROM favorites WHERE user_email = ?");
@@ -337,12 +351,15 @@ unset($_SESSION['flash_message']);
             </section>
         <?php endif; ?>
 
-        <section class="pet-listing-section" aria-labelledby="active-pets-heading">
-            <h2 class="pet-listing-heading" id="active-pets-heading">Pets Available for Adoption</h2>
+        <section class="pet-listing-section" aria-labelledby="active-pets-heading" data-queued-pets="<?= e(json_encode(array_keys($queuedPets))) ?>">
+            <h2 class="pet-listing-heading" id="active-pets-heading">Pets Accepting Applications</h2>
             <div class="pet-container">
             <?php if (!$petRows): ?><p class="empty-state">No available or pending pets matched your filters.</p><?php endif; ?>
             <?php foreach ($petRows as $pet): ?>
-                <?php $isFavorite = isset($favoriteRows[(int) $pet['id']]); ?>
+                <?php
+                $isFavorite = isset($favoriteRows[(int) $pet['id']]);
+                $isQueued = isset($queuedPets[(int) $pet['id']]);
+                ?>
                 <article class="pet-card">
                     <div class="pet-image"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"></div>
                     <div class="pet-details">
@@ -350,7 +367,7 @@ unset($_SESSION['flash_message']);
                         <p class="pet-breed"><?= e($pet['breed']) ?> &bull; <?= e($pet['gender']) ?> &bull; <?= e($pet['age']) ?> &bull; <?= e($pet['size']) ?></p>
                         <span class="status-tag <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span>
                         <div class="pet-actions pet-actions-three">
-                            <button class="btn-adopt" type="button" data-open-adopt data-pet-id="<?= (int) $pet['id'] ?>" data-pet-name="<?= e($pet['name']) ?>" <?= $pet['status'] !== 'Available' ? 'disabled' : '' ?>><?= $pet['status'] === 'Available' ? 'Adopt Me!' : 'Under Process' ?></button>
+                            <button class="btn-adopt" type="button" data-open-adopt data-pet-id="<?= (int) $pet['id'] ?>" data-pet-name="<?= e($pet['name']) ?>" <?= $isQueued ? 'disabled' : '' ?>><?= $isQueued ? 'In Queue' : ($pet['status'] === 'Pending' ? 'Join Queue' : 'Adopt Me!') ?></button>
                             <button class="btn-details" type="button" data-open-details data-pet-id="<?= (int) $pet['id'] ?>" data-status="<?= e($pet['status']) ?>" data-name="<?= e($pet['name']) ?>" data-health="<?= e($pet['health']) ?>" data-backstory="<?= e($pet['backstory']) ?>" data-condition="<?= e($pet['pet_condition']) ?>" data-temperament="<?= e($pet['temperament'] ?? 'Not provided') ?>" data-compatibility="<?= e($pet['compatibility'] ?? 'Not provided') ?>" data-spayed-neutered="<?= e($pet['spayed_neutered'] ?? 'Unknown') ?>" data-special-needs="<?= e($pet['special_needs'] ?? 'None reported') ?>" data-intake-date="<?= e($pet['intake_date'] ?? 'Not provided') ?>" data-vaccinated="<?= $pet['vaccinated'] ? 'Yes' : 'No' ?>">Details</button>
                             <form method="post" class="favorite-form">
                                 <input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>">

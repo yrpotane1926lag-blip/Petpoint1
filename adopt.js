@@ -14,6 +14,7 @@ const detailsModal = document.querySelector("#detailsModal");
 const detailsAdoptButton = document.querySelector("#detailsAdoptButton");
 const policyModal = document.querySelector("#policyModal");
 const contactModal = document.querySelector("#contactModal");
+const queuedPets = new Set(JSON.parse(document.querySelector("[data-queued-pets]")?.dataset.queuedPets ?? "[]"));
 
 function openModal(modal) {
     modal.classList.add("is-open");
@@ -67,14 +68,16 @@ document.querySelectorAll("[data-open-details]").forEach((button) => {
         document.querySelector("#detailsBackstory").textContent = button.dataset.backstory;
         document.querySelector("#detailsCondition").textContent = button.dataset.condition;
         document.querySelector("#detailsVaccinated").textContent = button.dataset.vaccinated;
-        const isAvailable = button.dataset.status === "Available";
+        const canApply = ["Available", "Pending"].includes(button.dataset.status);
+        const inQueue = queuedPets.has(Number(button.dataset.petId));
         detailsAdoptButton.dataset.petId = button.dataset.petId;
         detailsAdoptButton.dataset.petName = button.dataset.name;
-        detailsAdoptButton.disabled = !isAvailable;
-        detailsAdoptButton.textContent = isAvailable ? "Adopt Me!" : "Not Available";
-        document.querySelector("#detailsAdoptHint").textContent = isAvailable
-            ? "Ready to meet your new companion?"
-            : `This pet is currently ${button.dataset.status || "unavailable"}.`;
+        detailsAdoptButton.disabled = !canApply || inQueue;
+        detailsAdoptButton.textContent = !canApply ? "Not Available" : inQueue ? "In Queue"
+            : button.dataset.status === "Pending" ? "Join Queue" : "Adopt Me!";
+        document.querySelector("#detailsAdoptHint").textContent = !canApply
+            ? "This pet is not accepting applications."
+            : inQueue ? "Your application is awaiting review." : "Applications are reviewed by an administrator.";
         openModal(detailsModal);
     });
 });

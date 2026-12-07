@@ -525,5 +525,6 @@
 .application-group h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: var(--primary-color); }
 .application-group-count { display: inline-grid; min-width: 28px; height: 28px; padding: 0 7px; place-items: center; border-radius: 50%; background: #f5eee5; color: var(--primary-orange); font-size: 0.85rem; }
 .application-group-empty { color: #68717b; margin: 0; }
+.queue-heading th { background: #f5eee5; color: var(--primary-color); }
 .btn-delete:disabled { opacity: 0.45; cursor: not-allowed; }
 .pet-form input[type="file"] { padding: 8px; background: #fff; }

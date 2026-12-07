@@ -170,6 +170,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $affectedPets = [];
             try {
                 $conn->begin_transaction();
+                if ($decisions) {
+                    // Take the same pet locks used by the adoption form before updating requests.
+                    $placeholders = implode(',', array_fill(0, count($decisions), '?'));
+                    $lockPets = $conn->prepare("SELECT id FROM pets WHERE id IN
+                        (SELECT pet_id FROM adoption_applications WHERE id IN ({$placeholders})) ORDER BY id FOR UPDATE");
+                    $lockPets->execute(array_keys($decisions));
+                    $lockPets->get_result()->free();
+                }
                 $lookup = $conn->prepare("SELECT aa.status, aa.admin_notes, aa.user_email, aa.user_name, aa.pet_id, p.name AS pet_name FROM adoption_applications aa JOIN pets p ON p.id = aa.pet_id WHERE aa.id = ? FOR UPDATE");
                 $update = $conn->prepare("UPDATE adoption_applications SET status = ?, admin_notes = ? WHERE id = ?");
                 $history = $conn->prepare("INSERT INTO application_status_history (application_id, status, notes, changed_by) VALUES (?, ?, ?, ?)");
@@ -197,20 +205,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
 
-                $petDecision = $conn->prepare("SELECT CASE
-                    WHEN COUNT(CASE WHEN status IN ('Approved', 'Completed') THEN 1 END) > 0 THEN 'Adopted'
-                    WHEN COUNT(CASE WHEN status IN ('Pending', 'Under Review') THEN 1 END) > 0 THEN 'Pending'
-                    ELSE 'Available' END AS pet_status FROM adoption_applications WHERE pet_id = ?");
+                $petDecision = $conn->prepare("SELECT status FROM adoption_applications WHERE pet_id = ? FOR UPDATE");
                 $updatePet = $conn->prepare("UPDATE pets SET status = ? WHERE id = ?");
                 foreach (array_keys($affectedPets) as $petId) {
                     $petDecision->bind_param("i", $petId);
                     $petDecision->execute();
-                    $petStatus = $petDecision->get_result()->fetch_assoc()['pet_status'];
+                    $statuses = array_count_values(array_column($petDecision->get_result()->fetch_all(MYSQLI_ASSOC), 'status'));
+                    $chosen = ($statuses['Approved'] ?? 0) + ($statuses['Completed'] ?? 0);
+                    $queued = ($statuses['Pending'] ?? 0) + ($statuses['Under Review'] ?? 0);
+                    if ($chosen > 1) {
+                        throw new DomainException("Only one applicant can be selected per pet (pet #{$petId}). No decisions were saved.");
+                    }
+                    $petStatus = $chosen ? 'Adopted' : ($queued ? 'Pending' : 'Available');
                     $updatePet->bind_param("si", $petStatus, $petId);
                     $updatePet->execute();
                 }
                 $conn->commit();
                 $flash = $changed ? count($changed) . ' decision(s) saved.' : 'No decisions changed.';
+            } catch (DomainException $exception) {
+                $conn->rollback();
+                $changed = [];
+                $flash = $exception->getMessage();
             } catch (RuntimeException $exception) {
                 $conn->rollback();
                 $changed = [];
@@ -294,16 +309,20 @@ $applications = $conn->query("SELECT aa.*, p.name AS pet_name, p.type, p.breed,
        AND prior.status IN ('Approved', 'Completed')) AS previous_adoption_history
     FROM adoption_applications aa
     JOIN pets p ON p.id = aa.pet_id
-    ORDER BY FIELD(aa.status, 'Pending', 'Under Review', 'Approved', 'Rejected', 'Completed'), aa.created_at DESC");
+    ORDER BY p.name, p.id, aa.created_at, aa.id");
 $applicationGroups = [
-    ['title' => 'Pending / Under Review', 'id' => 'pending-requests', 'rows' => []],
-    ['title' => 'Approved', 'id' => 'approved-requests', 'rows' => []],
-    ['title' => 'Other Requests', 'id' => 'other-requests', 'rows' => []],
+    ['title' => 'Adoption Queues', 'id' => 'pending-requests', 'rows' => []],
+    ['title' => 'Approved / Completed', 'id' => 'approved-requests', 'rows' => []],
+    ['title' => 'Rejected Requests', 'id' => 'other-requests', 'rows' => []],
 ];
+$queueCounts = [];
 while ($application = $applications->fetch_assoc()) {
     if (in_array($application['status'], ['Pending', 'Under Review'], true)) {
+        $id = (int) $application['pet_id'];
+        $queueCounts[$id] = ($queueCounts[$id] ?? 0) + 1;
+        $application['queue_position'] = $queueCounts[$id];
         $applicationGroups[0]['rows'][] = $application;
-    } elseif ($application['status'] === 'Approved') {
+    } elseif (in_array($application['status'], ['Approved', 'Completed'], true)) {
         $applicationGroups[1]['rows'][] = $application;
     } else {
         $applicationGroups[2]['rows'][] = $application;
@@ -401,8 +420,11 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                         <table><thead><tr><th>Pet</th><th>Applicant</th><th>Contact</th><th>Application Details</th><th>Status</th><th>Decision</th></tr></thead><tbody>
                         <?php foreach ($group['rows'] as $request): ?>
                             <?php $requestId = (int) $request['id']; ?>
+                            <?php if (($request['queue_position'] ?? 0) === 1): ?>
+                                <tr class="queue-heading"><th colspan="6"><?= e($request['pet_name']) ?> &middot; <?= $queueCounts[(int) $request['pet_id']] ?> in queue</th></tr>
+                            <?php endif; ?>
                             <tr>
-                                <td><strong><?= e($request['pet_name']) ?></strong><br><?= e($request['type']) ?> - <?= e($request['breed']) ?></td>
+                                <td><strong><?= e($request['pet_name']) ?></strong><br><?= e($request['type']) ?> - <?= e($request['breed']) ?><?php if (isset($request['queue_position'])): ?><br>Queue #<?= $request['queue_position'] ?><?php endif; ?></td>
                                 <td><?= e($request['user_name']) ?><br><?= e($request['address']) ?></td>
                                 <td><?= e($request['user_email']) ?><br><?= e($request['phone']) ?></td>
                                 <td>
