@@ -16,6 +16,12 @@ const policyModal = document.querySelector("#policyModal");
 const contactModal = document.querySelector("#contactModal");
 const queuedPets = new Set(JSON.parse(document.querySelector("[data-queued-pets]")?.dataset.queuedPets ?? "[]"));
 
+document.querySelectorAll(".pet-image img").forEach((image) => {
+    const showFallback = () => image.parentElement.classList.add("is-missing");
+    image.addEventListener("error", showFallback, { once: true });
+    if (!image.getAttribute("src") || (image.complete && image.naturalWidth === 0)) showFallback();
+});
+
 function openModal(modal) {
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");

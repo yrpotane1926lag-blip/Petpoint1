@@ -62,10 +62,13 @@ header {
 
 header .navbar {
     display: flex;
-    padding: 15px 50px;
+    padding: 14px clamp(16px, 3vw, 44px);
+    gap: 16px;
     align-items: center;
     justify-content: space-between;
 }
+
+.navbar .nav-logo { flex: none; }
 
 .navbar .nav-logo .logo-text {
     color: var(--white-color);
@@ -76,17 +79,19 @@ header .navbar {
 
 .navbar .nav-menu {
     display: flex;
-    gap: 10px;
+    gap: 4px;
     align-items: center;
 }
 
 .navbar .nav-link,.search-icon{
-    padding: 10px 18px;
+    padding: 10px 12px;
     color: var(--white-color);
-    font-size: var(--border-radius-n);
+    font-size: 0.9rem;
     border-radius: var(--border-radius-m);
     transition: all 0.3s ease;
 }
+
+.navbar .nav-menu .nav-link { display: block; white-space: nowrap; }
 
 .navbar .nav-menu .nav-link:hover,
 .search-icon:hover{
@@ -159,18 +164,20 @@ header .navbar {
 .nav-auth {
     display: flex;
     align-items: center;
-    gap: 15px;
+    gap: 10px;
     min-width: 0;
 }
 .nav-auth .user-name {
     color: var(--secondary-color); /* This uses your orange #f3961c */
     font-weight: 600; /* Optional: Makes it pop more */
-    margin-right: 5px; /* Adds a little space before the logout button */
-    max-width: 20ch;
+    min-width: 0;
+    max-width: 14ch;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+
+.nav-auth > a { flex: none; }
 
 .login-btn {
     background: var(--white-color);
@@ -602,6 +609,8 @@ header .navbar {
 
 .pet-card {
     background: white;
+    display: flex;
+    flex-direction: column;
     width: 300px;
     max-width: 100%;
     border-radius: 8px;
@@ -611,19 +620,43 @@ header .navbar {
 }
 
 .pet-card:hover {
-    transform: translateY(-10px);
+    transform: translateY(-3px);
+}
+
+.pet-image {
+    aspect-ratio: 15 / 11;
+    flex: none;
+    overflow: hidden;
+    background: #f3ede8;
 }
 
 .pet-image img {
+    display: block;
     width: 100%;
-    height: 220px;
+    height: 100%;
     object-fit: cover;
 }
 
+.pet-image.is-missing {
+    display: grid;
+    place-items: center;
+    color: #5e4c48;
+}
+.pet-image.is-missing::before { content: "No photo available"; }
+.pet-image.is-missing img { display: none; }
+
 .pet-details {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
     padding: 20px;
     text-align: center;
+    overflow-wrap: anywhere;
 }
+
+.pet-details .status-tag { align-self: center; }
+.pet-details .pet-actions { margin-top: auto; }
 
 .pet-name { font-size: 1.4rem; margin-bottom: 5px; }
 .pet-breed { color: #777; margin-bottom: 15px; font-size: 0.9rem; }
@@ -911,6 +944,8 @@ header .navbar {
     align-items: center;
 }
 
+.recommendation-card .btn-details { padding-inline: 12px; }
+
 .recommendation-card h3 {
     color: var(--primary-color);
 }
@@ -960,17 +995,13 @@ header .navbar {
 
 /*responsive mobile*/
 
-@media screen and (max-width: 1050px) {
+@media screen and (max-width: 1120px) {
     :root {
     --font-size-m: 1rem;
     --font-size-l: 1.3rem;
     --font-size-xl: 1.5rem;
     --font-size-xxl: 1.8rem;
     }
-    .navbar {
-        padding: 15px 50px;
-    }
-
     .navbar .search-box {
         right: 100px;
         max-width: 400px;
@@ -1076,12 +1107,15 @@ header .navbar {
 
 @media screen and (max-width: 560px) {
     header .navbar {
-        padding: 14px 20px;
+        padding: 12px;
+        gap: 8px;
     }
 
     .nav-auth {
         gap: 8px;
     }
+
+    .nav-auth .login-btn { padding-inline: 10px; }
 
     .nav-auth .user-name {
         display: none;
