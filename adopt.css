@@ -591,6 +591,8 @@ header .navbar {
 }
 
 .adopted-pet-card { opacity: 0.94; }
+.adopted-pet-card .pet-actions { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.adopted-pet-card .btn-details { min-inline-size: min(100%, 100px); }
 
 @media (max-width: 760px) {
     .pet-listing-section,
