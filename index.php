@@ -63,26 +63,26 @@ function isActiveForm($formName, $activeForm) {
                 <button id="menu-close-button" class="fas fa-times"></button>
 
                 <li class="nav-item">
-                    <a href="#home" class="nav-link">🐾Home</a>
+                    <a href="#home" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Home</a>
                 </li>
                 <li class="nav-item">
-                    <a href="#about" class="nav-link">🐾About</a>
+                    <a href="#about" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>About</a>
                 </li>
                 <li class="nav-item">
-                    <a href="#gallery" class="nav-link">🐾Gallery</a>
+                    <a href="#gallery" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Gallery</a>
                 </li>
                 <li class="nav-item">
                     <?php if (isset($_SESSION['email'])): ?>
-                        <a href="adopt.php#pets" class="nav-link">🐾Pets</a>
+                        <a href="adopt.php#pets" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Pets</a>
                     <?php else: ?>
-                        <button type="button" class="nav-link" data-open-login>🐾Pets</button>
+                        <button type="button" class="nav-link" data-open-login><span class="nav-paw" aria-hidden="true">🐾</span>Pets</button>
                     <?php endif; ?>
                 </li>
                 <li class="nav-item">
-                    <a href="#contact" class="nav-link open-contact-modal">🐾Contact</a>
+                    <a href="#contact" class="nav-link open-contact-modal"><span class="nav-paw" aria-hidden="true">🐾</span>Contact</a>
                 </li>
                 <?php if (!isset($_SESSION['email'])): ?>
-                    <button type="button" class="login-btn">LOGIN</button>
+                    <button type="button" class="login-btn"><span class="nav-paw" aria-hidden="true">🐾</span>LOGIN</button>
                 <?php endif; ?>
             </ul>
             <button id="menu-open-button" class="fas fa-bars"></button>

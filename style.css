@@ -95,7 +95,8 @@ header {
 
 header .navbar {
     display: flex;
-    padding: 15px 50px;
+    padding: 14px clamp(16px, 3vw, 44px);
+    gap: 16px;
     align-items: center;
     justify-content: space-between;
 }
@@ -109,17 +110,22 @@ header .navbar {
 
 .navbar .nav-menu {
     display: flex;
-    gap: 10px;
+    gap: 6px;
     align-items: center;
 }
 
 .navbar .nav-link{
-    padding: 10px 18px;
+    display: block;
+    white-space: nowrap;
+    padding: 10px 12px;
     color: var(--white-color);
     font-size: inherit;
     border-radius: var(--border-radius-m);
     transition: 0.3s ease;
 }
+
+.navbar .nav-logo { flex: none; }
+.nav-paw { margin-inline-end: 0.3em; }
 
 .navbar .nav-menu .nav-link:hover {
     color: var(--primary-color);
@@ -454,6 +460,8 @@ form button[type="submit"] { /* login */
     display: flex;
     align-items: center;
     min-height: 100vh;
+    gap: 24px;
+    padding-block: 96px 32px;
     color: var(--white-color);
     justify-content: space-between;
 }
@@ -466,12 +474,12 @@ form button[type="submit"] { /* login */
 
 .hero-section .hero-details .subtitle {
     margin-top: 8px;
-    max-width: 70%;
+    max-width: 34ch;
     font-size: var(--font-size-xl);
     font-weight: var(--font-weight-semibold);
 }
 .hero-section .hero-details .descript {
-    max-width: 70%;
+    max-width: 48ch;
     margin: 24px 0 40px;
     font-size: var(--font-size-m);
 }
@@ -513,8 +521,9 @@ form button[type="submit"] { /* login */
 }
 
 .hero-section .hero-image-wrapper {
+    flex: 0 1 44%;
+    min-width: 0;
     max-width: 500px;
-    margin-right: 30px;     
 }
 
 /* About Section styling */
@@ -531,8 +540,10 @@ form button[type="submit"] { /* login */
 }
 
 .about-section .about-image-wrapper .about-image {
-    width: 400px;
-    height: 400px;
+    display: block;
+    width: min(100%, 400px);
+    height: auto;
+    aspect-ratio: 1;
     object-fit: cover;
     border-radius: var(--border-radius-circle);
 }
@@ -542,9 +553,11 @@ form button[type="submit"] { /* login */
 }
 
 .about-section .about-details {
-    max-width: 50;
-
+    flex: 1 1 0;
+    min-width: 0;
 }
+
+.about-section .about-image-wrapper { flex: 0 1 40%; }
 
 .about-section .about-details .text {
     line-height: 30px;
@@ -637,6 +650,7 @@ form button[type="submit"] { /* login */
 
 .footer-section .section-content {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
 }
@@ -729,9 +743,9 @@ form button[type="submit"] { /* login */
     }
 
     .hero-section .section-content {
-        gap: 50px;
+        gap: 24px;
         text-align: center;
-        padding: 30px 20px 20px;
+        padding: 88px 20px 28px;
         flex-direction: column-reverse;
         justify-content: center;
     }
@@ -745,7 +759,8 @@ form button[type="submit"] { /* login */
      }
 
     .hero-section .hero-image-wrapper{
-        max-width: 100%;
+        flex: none;
+        max-width: min(100%, 420px);
         margin-right: 0;
     }
 

@@ -92,6 +92,7 @@ header .navbar {
 }
 
 .navbar .nav-menu .nav-link { display: block; white-space: nowrap; }
+.nav-paw { margin-inline-end: 0.3em; }
 
 .navbar .nav-menu .nav-link:hover,
 .search-icon:hover{
@@ -281,14 +282,13 @@ header .navbar {
 
 .profile-hero h1 {
     color: var(--primary-color);
-    font-size: clamp(1.7rem, 3vw, 2.5rem);
+    font-size: 1.9rem;
     line-height: 1.1;
+    overflow-wrap: anywhere;
 }
 
 .profile-email {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
+    display: block;
     margin: 8px 0 12px;
     color: #666;
     overflow-wrap: anywhere;
@@ -296,9 +296,10 @@ header .navbar {
 
 .profile-summary {
     display: grid;
-    grid-template-columns: repeat(2, minmax(110px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    min-width: 300px;
+    flex: 0 1 320px;
+    min-width: 0;
 }
 
 .profile-summary div {
@@ -326,7 +327,7 @@ header .navbar {
 
 .profile-grid {
     display: grid;
-    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 24px;
     align-items: start;
 }
@@ -435,8 +436,8 @@ header .navbar {
 
 .profile-application-card img {
     width: 100%;
-    height: 100%;
-    min-height: 180px;
+    height: auto;
+    aspect-ratio: 4 / 3;
     object-fit: cover;
     border-radius: 8px;
 }
@@ -449,6 +450,7 @@ header .navbar {
 
 .application-heading {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 12px;
     align-items: flex-start;
@@ -469,7 +471,7 @@ header .navbar {
 
 .application-details-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
     gap: 10px;
 }
 
@@ -1091,6 +1093,7 @@ header .navbar {
     }
 
     .profile-summary {
+        flex: none;
         min-width: 0;
         width: 100%;
     }
@@ -1100,9 +1103,6 @@ header .navbar {
         grid-template-columns: 1fr;
     }
 
-    .profile-application-card img {
-        height: 220px;
-    }
 }
 
 @media screen and (max-width: 560px) {
@@ -1148,7 +1148,6 @@ header .navbar {
         flex-direction: column;
     }
 
-    .profile-summary,
     .application-details-grid {
         grid-template-columns: 1fr;
     }
@@ -1178,7 +1177,7 @@ header .navbar {
 .profile-form textarea { min-height: 90px; resize: vertical; }
 .profile-subtitle { margin-top: 24px; }
 .favorite-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
-.favorite-card { display: grid; grid-template-columns: 110px 1fr; gap: 14px; padding: 14px; border: 1px solid #f0e5df; border-radius: 8px; background: #fffdf9; }
+.favorite-card { display: grid; grid-template-columns: minmax(64px, 1fr) minmax(0, 2fr); gap: 14px; padding: 14px; border: 1px solid #f0e5df; border-radius: 8px; background: #fffdf9; }
 .favorite-card img { width: 100%; height: 110px; object-fit: cover; border-radius: 8px; }
 .favorite-card h3 { color: var(--primary-color); }
 .favorite-card p { color: #555; margin: 4px 0 8px; }

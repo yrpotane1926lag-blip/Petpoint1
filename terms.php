@@ -13,7 +13,7 @@ session_start();
     <header>
         <nav class="navbar section-content">
             <a href="index.php" class="nav-logo"><h2 class="logo-text">PetPoint</h2></a>
-            <div class="nav-auth"><a href="index.php" class="login-btn">Back to Login</a></div>
+            <div class="nav-auth"><a href="index.php" class="login-btn"><span class="nav-paw" aria-hidden="true">🐾</span>Back to Login</a></div>
         </nav>
     </header>
 

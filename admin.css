@@ -44,6 +44,7 @@
             flex-direction: column;
             position: fixed;
             height: 100%;
+            overflow-y: auto;
         }
 
         .sidebar-logo {
@@ -73,7 +74,10 @@
             padding: 12px 15px;
             border-radius: 8px;
             transition: 0.3s;
+            overflow-wrap: anywhere;
         }
+
+        .nav-paw { margin-inline-end: 0.3em; }
 
         .sidebar ul li a.active, 
         .sidebar ul li a:hover {
@@ -92,11 +96,13 @@
             flex: 1;
             min-width: 0;
             margin-left: 260px; /* Offset for the fixed sidebar */
-            padding: 40px;
+            padding: clamp(20px, 3vw, 40px);
         }
 
         .content-header {
             display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 30px;
@@ -114,6 +120,7 @@
 
         .content-actions {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: 12px;
         }
@@ -156,7 +163,7 @@
         /* Stats Grid */
         .stats-container {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
             gap: 20px;
             margin-bottom: 40px;
         }
@@ -268,7 +275,7 @@
             padding: 20px;
             border-radius: 12px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-            overflow-x: auto;
+            min-width: 0;
             margin-bottom: 32px;
         }
 
@@ -283,6 +290,13 @@
             border-collapse: collapse;
         }
 
+        .admin-table-scroll { max-width: 100%; overflow-x: auto; }
+        .admin-table-scroll:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+        .pet-listings table, .user-listings table { min-width: 760px; }
+        .request-listings table { min-width: 820px; }
+        .adoption-summary table { min-width: 380px; }
+        .admin-table-scroll td { overflow-wrap: anywhere; }
+
         th {
             text-align: left;
             padding: 15px;
@@ -290,7 +304,6 @@
             color: var(--text-light);
             text-transform: uppercase;
             font-size: 0.85rem;
-            letter-spacing: 1px;
         }
 
         td {
@@ -308,6 +321,8 @@
         }
 
         .badge {
+            display: inline-block;
+            white-space: nowrap;
             padding: 5px 12px;
             border-radius: 50px;
             font-size: 0.75rem;
@@ -395,12 +410,11 @@
         }
 
         .table-actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
+            white-space: nowrap;
         }
 
         .table-actions form {
+            display: inline-block;
             margin: 0;
         }
 
@@ -430,17 +444,6 @@
                 gap: 16px;
             }
 
-            .pet-form {
-                grid-template-columns: 1fr;
-            }
-
-            .analysis-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .chart-card.wide-analysis {
-                grid-column: auto;
-            }
         }
 
         @media (max-width: 620px) {
@@ -487,7 +490,7 @@
             }
 
             .stats-container {
-                grid-template-columns: 1fr;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 12px;
             }
 
