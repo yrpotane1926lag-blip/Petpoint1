@@ -416,33 +416,60 @@ unset($_SESSION['flash_message']);
         <span>© 2026 PetPoint</span>
     </footer>
 
-    <div class="modal" id="adoptModal" aria-hidden="true">
-        <div class="modal-panel">
-            <button class="modal-close" type="button" data-close-modal>&times;</button>
-            <h2>Adoption Application</h2>
+    <div class="modal" id="adoptModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="adoptionApplicationTitle" aria-describedby="adoptPetName">
+        <div class="modal-panel application-modal-panel">
+            <button class="modal-close" type="button" aria-label="Close adoption application" data-close-modal>&times;</button>
+            <h2 id="adoptionApplicationTitle">Adoption Application</h2>
             <p class="modal-subtitle" id="adoptPetName"></p>
-            <form method="post" action="adopt.php" enctype="multipart/form-data">
+            <form method="post" action="adopt.php" enctype="multipart/form-data" class="adoption-application-form">
                 <input type="hidden" name="adoption_submit_csrf" value="<?= e($_SESSION['adoption_submit_csrf']) ?>">
                 <input type="hidden" name="pet_id" id="adoptPetId">
-                <label>Name<input type="text" name="user_name" value="<?= e($_SESSION['name'] ?? '') ?>" required></label>
-                <label>Philippine mobile number<span class="phone-field"><span class="phone-prefix">+63</span><input type="tel" name="phone" inputmode="numeric" autocomplete="off" pattern="9[0-9]{9}" maxlength="10" placeholder="9123456789" title="Enter 10 digits starting with 9" required></span></label>
-                <label>Address<textarea name="address" required></textarea></label>
-                <label>Home Type<select name="home_type" required><option value="">Select one</option><option value="House">House</option><option value="Apartment">Apartment</option><option value="Condo">Condo</option><option value="Other">Other</option></select></label>
-                <label>Do you have other pets?<select name="has_pets" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option></select></label>
-                <label>Age<input type="number" name="applicant_age" min="18" max="120" required></label>
-                <label>Housing Status<select name="housing_status" required><option value="">Select one</option><option value="Own">I own the home</option><option value="Rent">I rent the home</option><option value="Family">I live with family</option><option value="Other">Other</option></select></label>
-                <label>Do you have landlord permission?<select name="landlord_permission" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option><option value="Not Applicable">Not applicable</option></select></label>
-                <label>Who lives in your household?<textarea name="household_details" placeholder="Example: 2 adults, 1 child age 8" required></textarea></label>
-                <label>Previous pet experience<textarea name="pet_experience" placeholder="Describe pets you have cared for before, or write None." required></textarea></label>
-                <label>Daily care plan<textarea name="care_plan" placeholder="Describe feeding, exercise, grooming, and veterinary care." required></textarea></label>
-                <label>Why do you want to adopt this pet?<textarea name="reason" required></textarea></label>
-                <label>Proof of identity
-                    <input type="file" name="id_proof" accept=".jpg,.jpeg,.png,.pdf" aria-describedby="id-proof-help" required>
-                    <small id="id-proof-help">Upload one valid ID (JPG, PNG, or PDF; up to 2 MB). Only authorized administrators can download it for identity verification.</small>
-                </label>
-                <label class="consent-label"><input type="checkbox" name="terms_accepted" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Responsible Adoption Terms</a> and will provide lifelong care.</span></label>
-                <label class="consent-label"><input type="checkbox" name="privacy_consent" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Privacy Policy</a> for adoption processing and recommendations.</span></label>
-                <button class="submit-btn" type="submit" name="submit_application">Submit Application</button>
+
+                <fieldset class="application-section">
+                    <legend>Applicant details</legend>
+                    <div class="application-fields">
+                        <label class="application-wide">Full name<input type="text" name="user_name" autocomplete="name" value="<?= e($_SESSION['name'] ?? '') ?>" required></label>
+                        <label>Philippine mobile number<span class="phone-field"><span class="phone-prefix">+63</span><input type="tel" name="phone" inputmode="numeric" autocomplete="off" pattern="9[0-9]{9}" maxlength="10" placeholder="9123456789" title="Enter 10 digits starting with 9" required></span></label>
+                        <label>Age<input type="number" name="applicant_age" min="18" max="120" required></label>
+                        <label class="application-wide">Address<textarea name="address" autocomplete="street-address" required></textarea></label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="application-section">
+                    <legend>Home and household</legend>
+                    <div class="application-fields">
+                        <label>Home type<select name="home_type" required><option value="">Select one</option><option value="House">House</option><option value="Apartment">Apartment</option><option value="Condo">Condo</option><option value="Other">Other</option></select></label>
+                        <label>Housing status<select name="housing_status" required><option value="">Select one</option><option value="Own">I own the home</option><option value="Rent">I rent the home</option><option value="Family">I live with family</option><option value="Other">Other</option></select></label>
+                        <label>Do you have landlord permission?<select name="landlord_permission" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option><option value="Not Applicable">Not applicable</option></select></label>
+                        <label>Do you have other pets?<select name="has_pets" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option></select></label>
+                        <label class="application-wide">Who lives in your household?<textarea name="household_details" placeholder="Example: 2 adults, 1 child age 8" required></textarea></label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="application-section">
+                    <legend>Adoption and care plan</legend>
+                    <div class="application-fields">
+                        <label class="application-wide">Why do you want to adopt this pet?<textarea name="reason" required></textarea></label>
+                        <label class="application-wide">Previous pet experience<textarea name="pet_experience" placeholder="Describe pets you have cared for before, or write None." required></textarea></label>
+                        <label class="application-wide">Daily care plan<textarea name="care_plan" placeholder="Describe feeding, exercise, grooming, and veterinary care." required></textarea></label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="application-section">
+                    <legend>Identity and agreements</legend>
+                    <div class="application-fields">
+                        <label class="application-wide">Proof of identity
+                            <input type="file" name="id_proof" accept=".jpg,.jpeg,.png,.pdf" aria-describedby="id-proof-help" required>
+                            <small id="id-proof-help">One valid ID, JPG, PNG, or PDF, up to 2 MB. Only authorized administrators can download it for identity verification.</small>
+                        </label>
+                        <label class="consent-label application-wide"><input type="checkbox" name="terms_accepted" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Responsible Adoption Terms</a> and will provide lifelong care.</span></label>
+                        <label class="consent-label application-wide"><input type="checkbox" name="privacy_consent" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Privacy Policy</a> for adoption processing and recommendations.</span></label>
+                    </div>
+                </fieldset>
+
+                <div class="application-submit">
+                    <button class="submit-btn" type="submit" name="submit_application">Submit Application</button>
+                </div>
             </form>
         </div>
     </div>
