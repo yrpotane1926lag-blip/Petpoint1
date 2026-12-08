@@ -432,7 +432,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
         </div>
 
         <section class="analysis-section" id="analysis">
-            <p><a class="btn-add" href="admin.php?export=applications">Download Applications CSV</a></p>
+            <p><a class="btn-add" href="admin.php?export=applications">Download Applications</a></p>
             <h2>Data Analytics</h2>
             <div class="analysis-grid">
                 <div class="analysis-card"><h3>Pet Availability</h3><?php foreach ($statusRows as $row): ?><div class="metric-row"><span><?= e($row['label']) ?></span><strong><?= (int) $row['total'] ?></strong></div><?php endforeach; ?></div>
