@@ -414,7 +414,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
         <div class="sidebar-logo">PetPoint Admin</div>
         <ul>
             <li><a href="#dashboard" class="active"><span class="nav-paw" aria-hidden="true">🐾</span>Dashboard</a></li>
-            <li><a href="#analysis"><span class="nav-paw" aria-hidden="true">🐾</span>Data Analysis</a></li>
+            <li><a href="#analysis"><span class="nav-paw" aria-hidden="true">🐾</span>Data Analytics</a></li>
             <li><a href="#pet-form"><span class="nav-paw" aria-hidden="true">🐾</span>Pet Form</a></li>
             <li><a href="#pets"><span class="nav-paw" aria-hidden="true">🐾</span>Manage Pets</a></li>
             <li><a href="#requests"><span class="nav-paw" aria-hidden="true">🐾</span>Adoption Requests</a></li>
@@ -433,7 +433,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
 
         <section class="analysis-section" id="analysis">
             <p><a class="btn-add" href="admin.php?export=applications">Download Applications CSV</a></p>
-            <h2>Data Analysis</h2>
+            <h2>Data Analytics</h2>
             <div class="analysis-grid">
                 <div class="analysis-card"><h3>Pet Availability</h3><?php foreach ($statusRows as $row): ?><div class="metric-row"><span><?= e($row['label']) ?></span><strong><?= (int) $row['total'] ?></strong></div><?php endforeach; ?></div>
                 <div class="analysis-card"><h3>Gender Count</h3><?php foreach ($genderRows as $row): ?><div class="metric-row"><span><?= e($row['label']) ?></span><strong><?= (int) $row['total'] ?></strong></div><?php endforeach; ?></div>
