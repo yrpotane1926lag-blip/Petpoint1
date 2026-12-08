@@ -370,10 +370,18 @@ $activityRows = resultRows($conn->query("SELECT * FROM admin_activity_log ORDER 
 $totalPets = (int) ($conn->query("SELECT COUNT(*) AS total FROM pets")->fetch_assoc()['total'] ?? 0);
 $availablePets = (int) ($conn->query("SELECT COUNT(*) AS total FROM pets WHERE status = 'Available'")->fetch_assoc()['total'] ?? 0);
 $unavailablePets = (int) ($conn->query("SELECT COUNT(*) AS total FROM pets WHERE status <> 'Available'")->fetch_assoc()['total'] ?? 0);
-$totalApplications = (int) ($conn->query("SELECT COUNT(*) AS total FROM adoption_applications")->fetch_assoc()['total'] ?? 0);
-$pendingAdoptions = (int) ($conn->query("SELECT COUNT(*) AS total FROM adoption_applications WHERE status = 'Pending'")->fetch_assoc()['total'] ?? 0);
-$approvedAdoptions = (int) ($conn->query("SELECT COUNT(*) AS total FROM adoption_applications WHERE status = 'Approved'")->fetch_assoc()['total'] ?? 0);
-$rejectedAdoptions = (int) ($conn->query("SELECT COUNT(*) AS total FROM adoption_applications WHERE status = 'Rejected'")->fetch_assoc()['total'] ?? 0);
+$applicationCounts = array_map('intval', array_column(
+    resultRows($conn->query("SELECT status, COUNT(*) AS total FROM adoption_applications GROUP BY status")),
+    'total', 'status'
+));
+$totalApplications = array_sum($applicationCounts);
+$pendingAdoptions = $applicationCounts['Pending'] ?? 0;
+$approvedAdoptions = $applicationCounts['Approved'] ?? 0;
+$rejectedAdoptions = $applicationCounts['Rejected'] ?? 0;
+$outcomeCounts = array_map(static fn ($status) => $applicationCounts[$status] ?? 0, $statusOptions);
+$outcomeSummary = implode(', ', array_map(
+    static fn ($status, $count) => "{$status}: {$count}", $statusOptions, $outcomeCounts
+));
 $totalUsers = (int) ($conn->query("SELECT COUNT(*) AS total FROM users")->fetch_assoc()['total'] ?? 0);
 
 $statusRows = resultRows($conn->query("SELECT status AS label, COUNT(*) AS total FROM pets GROUP BY status ORDER BY total DESC"));
@@ -432,6 +440,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                 <div class="analysis-card"><h3>Pet Type Count</h3><?php foreach ($typeRows as $row): ?><div class="metric-row"><span><?= e($row['label']) ?></span><strong><?= (int) $row['total'] ?></strong></div><?php endforeach; ?></div>
                 <div class="analysis-card chart-card"><h3>Pet Availability</h3><canvas id="availabilityChart" aria-label="Pet availability chart"></canvas></div>
                 <div class="analysis-card chart-card"><h3>Pets by Type</h3><canvas id="petTypeChart" aria-label="Pets by type bar graph"></canvas></div>
+                <div class="analysis-card chart-card"><h3>Application Outcomes</h3><canvas id="applicationOutcomesChart" role="img" aria-label="<?= e($outcomeSummary) ?>"><?= e($outcomeSummary) ?></canvas></div>
                 <div class="analysis-card chart-card wide-analysis"><h3>Monthly Applications</h3><canvas id="monthlyApplicationsChart" aria-label="Monthly adoption applications line graph"></canvas></div>
                 <div class="analysis-card wide-analysis"><h3>Most Adopted Pets</h3><table class="mini-table"><thead><tr><th>Pet</th><th>Type</th><th>Gender</th><th>Approved/Completed</th></tr></thead><tbody><?php foreach ($mostAdoptedRows as $row): ?><tr><td><strong><?= e($row['name']) ?></strong><br><?= e($row['breed']) ?></td><td><?= e($row['type']) ?></td><td><?= e($row['gender']) ?></td><td><?= (int) $row['total'] ?></td></tr><?php endforeach; ?></tbody></table></div>
             </div>
@@ -578,6 +587,26 @@ window.addEventListener('DOMContentLoaded', () => {
         type: 'bar',
         data: { labels: typeLabels, datasets: [{ label: 'Pets', data: typeValues, backgroundColor: '#f3961c', borderRadius: 6 }] },
         options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { display: false } } }
+    });
+
+    new Chart(document.querySelector('#applicationOutcomesChart'), {
+        type: 'bar',
+        data: {
+            labels: <?= json_encode($statusOptions) ?>,
+            datasets: [{
+                label: 'Applications',
+                data: <?= json_encode($outcomeCounts) ?>,
+                backgroundColor: ['#a85e04', '#2563a6', '#218051', '#a83443', '#654599'],
+                borderRadius: 5
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { x: { beginAtZero: true, suggestedMax: 1, ticks: { precision: 0 } } },
+            plugins: { legend: { display: false } }
+        }
     });
 
     new Chart(document.querySelector('#monthlyApplicationsChart'), {
