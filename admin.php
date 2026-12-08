@@ -446,82 +446,153 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
             </div>
         </section>
 
-        <section class="form-container" id="pet-form"><h2><?= $editPet ? 'Edit Pet' : 'Add New Pet' ?></h2><form method="post" class="pet-form" enctype="multipart/form-data"><input type="hidden" name="pet_id" value="<?= (int) ($editPet['id'] ?? 0) ?>"><label>Name<input type="text" name="name" value="<?= e($editPet['name'] ?? '') ?>" required></label><label>Type<select name="type" required><?php foreach (['Dog','Cat','Rabbit','Bird','Fish','Reptile','Other'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['type'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label><label>Breed<input type="text" name="breed" value="<?= e($editPet['breed'] ?? '') ?>" required></label><label>Gender<select name="gender" required><?php foreach (['Male','Female','Unknown'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['gender'] ?? 'Unknown') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label><label>Age<input type="text" name="age" value="<?= e($editPet['age'] ?? '') ?>" required></label><label>Size<select name="size" required><?php foreach (['Small','Medium','Large'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['size'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label><label>Status<select name="status" required><?php foreach ($petStatusOptions as $option): ?><option value="<?= $option ?>" <?= ($editPet['status'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label><label>Spayed/Neutered<select name="spayed_neutered" required><?php foreach (['Yes','No','Unknown'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['spayed_neutered'] ?? 'Unknown') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label><label>Intake/Rescue Date<input type="date" name="intake_date" value="<?= e($editPet['intake_date'] ?? '') ?>"></label><label class="wide">Upload Pet Photo<input type="file" name="pet_image" accept="image/*"></label><label class="wide">Health<textarea name="health" required><?= e($editPet['health'] ?? '') ?></textarea></label><label class="wide">Temperament<textarea name="temperament" placeholder="Example: Friendly, playful, shy around strangers."><?= e($editPet['temperament'] ?? '') ?></textarea></label><label class="wide">Compatibility<textarea name="compatibility" placeholder="Example: Good with children and dogs; not recommended with cats."><?= e($editPet['compatibility'] ?? '') ?></textarea></label><label class="wide">Special Needs<textarea name="special_needs" placeholder="Write None if no special medical or care needs."><?= e($editPet['special_needs'] ?? '') ?></textarea></label><label class="wide">Back Story<textarea name="backstory" required><?= e($editPet['backstory'] ?? '') ?></textarea></label><label class="wide">Condition<textarea name="pet_condition" required><?= e($editPet['pet_condition'] ?? '') ?></textarea></label><label class="checkbox-label"><input type="checkbox" name="vaccinated" <?= !empty($editPet['vaccinated']) ? 'checked' : '' ?>> Vaccinated</label><div class="form-actions"><button class="btn-add" type="submit" name="save_pet"><?= $editPet ? 'Update Pet' : 'Add Pet' ?></button><?php if ($editPet): ?><a class="btn-cancel" href="admin.php#pet-form">Cancel</a><?php endif; ?></div></form></section>
+        <section class="form-container" id="pet-form">
+            <h2><?= $editPet ? 'Edit Pet' : 'Add New Pet' ?></h2>
+            <form method="post" class="pet-form" enctype="multipart/form-data">
+                <input type="hidden" name="pet_id" value="<?= (int) ($editPet['id'] ?? 0) ?>">
+                <fieldset class="pet-form-section">
+                    <legend>Pet profile</legend>
+                    <div class="pet-form-fields">
+                        <label>Name<input type="text" name="name" value="<?= e($editPet['name'] ?? '') ?>" required></label>
+                        <label>Type<select name="type" required><?php foreach (['Dog','Cat','Rabbit','Bird','Fish','Reptile','Other'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['type'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
+                        <label>Breed<input type="text" name="breed" value="<?= e($editPet['breed'] ?? '') ?>" required></label>
+                        <label>Gender<select name="gender" required><?php foreach (['Male','Female','Unknown'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['gender'] ?? 'Unknown') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
+                        <label>Age<input type="text" name="age" value="<?= e($editPet['age'] ?? '') ?>" required></label>
+                        <label>Size<select name="size" required><?php foreach (['Small','Medium','Large'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['size'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
+                        <label>Status<select name="status" required><?php foreach ($petStatusOptions as $option): ?><option value="<?= $option ?>" <?= ($editPet['status'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
+                        <label>Intake/Rescue Date<input type="date" name="intake_date" value="<?= e($editPet['intake_date'] ?? '') ?>"></label>
+                    </div>
+                </fieldset>
+                <fieldset class="pet-form-section">
+                    <legend>Pet photo</legend>
+                    <div class="pet-form-photo">
+                        <?php if (!empty($editPet['image_url'])): ?>
+                            <img src="<?= e($editPet['image_url']) ?>" alt="Current photo of <?= e($editPet['name']) ?>">
+                        <?php endif; ?>
+                        <label class="wide">Upload Pet Photo<input type="file" name="pet_image" accept="image/*"></label>
+                    </div>
+                </fieldset>
+                <fieldset class="pet-form-section">
+                    <legend>Health and care</legend>
+                    <div class="pet-form-fields">
+                        <label class="checkbox-label"><input type="checkbox" name="vaccinated" <?= !empty($editPet['vaccinated']) ? 'checked' : '' ?>> Vaccinated</label>
+                        <label>Spayed/Neutered<select name="spayed_neutered" required><?php foreach (['Yes','No','Unknown'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['spayed_neutered'] ?? 'Unknown') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
+                        <label class="wide">Health<textarea name="health" required><?= e($editPet['health'] ?? '') ?></textarea></label>
+                        <label class="wide">Condition<textarea name="pet_condition" required><?= e($editPet['pet_condition'] ?? '') ?></textarea></label>
+                        <label class="wide">Special Needs<textarea name="special_needs" placeholder="Write None if no special medical or care needs."><?= e($editPet['special_needs'] ?? '') ?></textarea></label>
+                    </div>
+                </fieldset>
+                <fieldset class="pet-form-section">
+                    <legend>Behavior and background</legend>
+                    <div class="pet-form-fields">
+                        <label class="wide">Temperament<textarea name="temperament" placeholder="Example: Friendly, playful, shy around strangers."><?= e($editPet['temperament'] ?? '') ?></textarea></label>
+                        <label class="wide">Compatibility<textarea name="compatibility" placeholder="Example: Good with children and dogs; not recommended with cats."><?= e($editPet['compatibility'] ?? '') ?></textarea></label>
+                        <label class="wide">Back Story<textarea name="backstory" required><?= e($editPet['backstory'] ?? '') ?></textarea></label>
+                    </div>
+                </fieldset>
+                <div class="form-actions">
+                    <button class="btn-add" type="submit" name="save_pet"><?= $editPet ? 'Update Pet' : 'Add Pet' ?></button>
+                    <?php if ($editPet): ?><a class="btn-cancel" href="admin.php#pet-form">Cancel</a><?php endif; ?>
+                </div>
+            </form>
+        </section>
 
         <section class="table-container" id="pets"><h2>Pet Listings</h2><div class="admin-table-scroll pet-listings" tabindex="0" role="region" aria-label="Pet listings"><table><thead><tr><th>Photo</th><th>Name</th><th>Type</th><th>Breed</th><th>Gender</th><th>Size</th><th>Status</th><th>Vaccinated</th><th>Actions</th></tr></thead><tbody><?php while ($pet = $pets->fetch_assoc()): ?><tr><td><img src="<?= e($pet['image_url']) ?>" class="img-thumb" alt="<?= e($pet['name']) ?>"></td><td><strong><?= e($pet['name']) ?></strong></td><td><?= e($pet['type']) ?></td><td><?= e($pet['breed']) ?></td><td><?= e($pet['gender']) ?></td><td><?= e($pet['size']) ?></td><td><span class="badge <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span></td><td><?= $pet['vaccinated'] ? 'Yes' : 'No' ?></td><td class="table-actions"><a class="btn-edit" href="admin.php?edit_pet=<?= (int) $pet['id'] ?>#pet-form">Edit</a><form method="post" onsubmit="return confirm('Delete this pet?');"><input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>"><button class="btn-delete" type="submit" name="delete_pet">Delete</button></form></td></tr><?php endwhile; ?></tbody></table></div></section>
 
-        <section class="table-container" id="requests"><h2>Adoption Requests</h2>
+        <section class="table-container" id="requests">
+            <div class="request-toolbar">
+                <h2>Adoption Requests</h2>
+                <form method="post" id="bulk-decisions">
+                    <input type="hidden" name="decision_csrf" value="<?= e($_SESSION['decision_csrf']) ?>">
+                    <input type="hidden" name="decisions" value="{}">
+                    <input type="hidden" name="save_decisions" value="1">
+                    <span id="pending-decisions" role="status"></span>
+                    <button class="btn-add" type="submit" disabled>Save decisions</button>
+                </form>
+            </div>
             <?php if ($decisionFlash !== ''): ?><p class="decision-feedback" role="status"><?= e($decisionFlash) ?></p><?php endif; ?>
-            <form method="post" id="bulk-decisions">
-                <input type="hidden" name="decision_csrf" value="<?= e($_SESSION['decision_csrf']) ?>">
-                <input type="hidden" name="decisions" value="{}">
-                <input type="hidden" name="save_decisions" value="1">
-                <button class="btn-add" type="submit" disabled>Save decisions</button>
-            </form>
             <?php foreach ($applicationGroups as $group): ?>
-                <div class="application-group" id="<?= e($group['id']) ?>">
+                <section class="application-group" id="<?= e($group['id']) ?>">
                     <h3><?= e($group['title']) ?><span class="application-group-count"><?= count($group['rows']) ?></span></h3>
-                    <?php if (!$group['rows']): ?><p class="application-group-empty">No requests in this group.</p><?php else: ?>
-                        <div class="admin-table-scroll request-listings" tabindex="0" role="region" aria-label="Adoption requests"><table><thead><tr><th>Pet</th><th>Applicant</th><th>Contact</th><th>Application Details</th><th>Status</th><th>Decision</th></tr></thead><tbody>
-                        <?php foreach ($group['rows'] as $request): ?>
-                            <?php $requestId = (int) $request['id']; ?>
-                            <?php if (($request['queue_position'] ?? 0) === 1): ?>
-                                <tr class="queue-heading"><th colspan="6"><?= e($request['pet_name']) ?> &middot; <?= $queueCounts[(int) $request['pet_id']] ?> in queue</th></tr>
-                            <?php endif; ?>
-                            <tr>
-                                <td><strong><?= e($request['pet_name']) ?></strong><br><?= e($request['type']) ?> - <?= e($request['breed']) ?><?php if (isset($request['queue_position'])): ?><br>Queue #<?= $request['queue_position'] ?><?php endif; ?></td>
-                                <td><?= e($request['user_name']) ?><br><?= e($request['address']) ?></td>
-                                <td><?= e($request['user_email']) ?><br><?= e($request['phone']) ?></td>
-                                <td>
-                                    <strong>Reason:</strong> <?= e($request['reason']) ?>
-                                    <button class="screening-open" type="button" data-screening="screening-<?= $requestId ?>" aria-haspopup="dialog">View screening answers</button>
-                                    <dialog id="screening-<?= $requestId ?>" class="screening-dialog" aria-labelledby="screening-title-<?= $requestId ?>">
-                                        <div class="screening-header">
-                                            <h3 id="screening-title-<?= $requestId ?>">Screening answers</h3>
-                                            <form method="dialog"><button type="submit" aria-label="Close screening answers" autofocus>&times;</button></form>
-                                        </div>
-                                        <p class="screening-applicant"><?= e($request['user_name']) ?> &middot; <?= e($request['pet_name']) ?></p>
-                                        <dl class="screening-answers">
-                                            <dt>Proof of identity</dt>
-                                            <dd><?php if ($request['has_id_proof']): ?><a href="admin.php?download_id_proof=<?= $requestId ?>">Download uploaded ID</a><?php else: ?>No ID on file<?php endif; ?></dd>
-                                            <dt>Reason for adopting</dt><dd><?= e($request['reason']) ?></dd>
-                                            <dt>Previous adoptions</dt>
-                                            <dd>
-                                                <?= (int) $request['previous_adoption_count'] ?>
-                                                <?php if (!empty($request['previous_adoption_history'])): ?>
-                                                    <ul class="adoption-history">
-                                                        <?php foreach (explode('||', $request['previous_adoption_history']) as $historyItem): ?>
-                                                            <li><?= e($historyItem) ?></li>
-                                                        <?php endforeach; ?>
-                                                    </ul>
-                                                <?php endif; ?>
-                                            </dd>
-                                            <dt>Age</dt><dd><?= e((string) ($request['applicant_age'] ?? 'Not provided')) ?></dd>
-                                            <dt>Housing</dt><dd><?= e($request['housing_status'] ?? 'Not provided') ?></dd>
-                                            <dt>Landlord permission</dt><dd><?= e($request['landlord_permission'] ?? 'Not provided') ?></dd>
-                                            <dt>Household</dt><dd><?= e($request['household_details'] ?? 'Not provided') ?></dd>
-                                            <dt>Pet experience</dt><dd><?= e($request['pet_experience'] ?? 'Not provided') ?></dd>
-                                            <dt>Care plan</dt><dd><?= e($request['care_plan'] ?? 'Not provided') ?></dd>
-                                            <dt>Agreements</dt><dd>Terms <?= !empty($request['terms_accepted']) ? 'accepted' : 'not accepted' ?>; privacy <?= !empty($request['privacy_consent']) ? 'accepted' : 'not accepted' ?></dd>
-                                        </dl>
-                                    </dialog>
-                                </td>
-                                <td><span class="badge <?= strtolower(str_replace(' ', '-', e($request['status']))) ?>"><?= e($request['status']) ?></span></td>
-                                <td>
-                                    <div class="decision-form" data-decision-id="<?= $requestId ?>">
-                                        <textarea aria-label="Admin notes for request <?= $requestId ?>" placeholder="Admin notes"><?= e($request['admin_notes'] ?? '') ?></textarea>
-                                        <select aria-label="Decision status for request <?= $requestId ?>">
-                                            <?php foreach ($statusOptions as $option): ?>
-                                                <option value="<?= $option ?>" <?= $request['status'] === $option ? 'selected' : '' ?>><?= $option ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody></table></div>
-                    <?php endif; ?>
-                </div>
+                    <?php if (!$group['rows']): ?><p class="application-group-empty">No requests in this group.</p><?php endif; ?>
+                    <?php foreach ($group['rows'] as $request): ?>
+                        <?php
+                        $requestId = (int) $request['id'];
+                        $queuePosition = $request['queue_position'] ?? null;
+                        $badgeClass = strtolower(str_replace(' ', '-', $request['status']));
+                        ?>
+                        <?php if ($queuePosition === 1): ?>
+                            <h4 class="queue-heading"><?= e($request['pet_name']) ?> <span><?= $queueCounts[(int) $request['pet_id']] ?> in queue</span></h4>
+                        <?php endif; ?>
+                        <article class="request-row" aria-labelledby="request-name-<?= $requestId ?>">
+                            <div class="request-summary">
+                                <div class="request-meta">
+                                    <span class="badge <?= e($badgeClass) ?>"><?= e($request['status']) ?></span>
+                                    <?php if ($queuePosition !== null): ?><span>Queue #<?= $queuePosition ?></span><?php endif; ?>
+                                </div>
+                                <h4 id="request-name-<?= $requestId ?>"><?= e($request['user_name']) ?></h4>
+                                <p><?= e($request['pet_name']) ?> &middot; <?= e($request['type']) ?> &middot; <?= e($request['breed']) ?></p>
+                                <button class="screening-open" type="button" data-screening="screening-<?= $requestId ?>" aria-haspopup="dialog">View details</button>
+                            </div>
+                            <div class="decision-form" data-decision-id="<?= $requestId ?>">
+                                <label for="request-status-<?= $requestId ?>">Decision</label>
+                                <select id="request-status-<?= $requestId ?>">
+                                    <?php foreach ($statusOptions as $option): ?>
+                                        <option value="<?= $option ?>" <?= $request['status'] === $option ? 'selected' : '' ?>><?= $option ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <label for="request-notes-<?= $requestId ?>">Admin notes</label>
+                                <textarea id="request-notes-<?= $requestId ?>" rows="2"><?= e($request['admin_notes'] ?? '') ?></textarea>
+                            </div>
+                            <dialog id="screening-<?= $requestId ?>" class="screening-dialog" aria-labelledby="screening-title-<?= $requestId ?>">
+                                <div class="screening-header">
+                                    <div><h3 id="screening-title-<?= $requestId ?>">Application details</h3><p><?= e($request['user_name']) ?> &middot; <?= e($request['pet_name']) ?></p></div>
+                                    <form method="dialog"><button type="submit" aria-label="Close application details" autofocus>&times;</button></form>
+                                </div>
+                                <section class="screening-section">
+                                    <h4>Applicant information</h4>
+                                    <dl class="screening-answers screening-grid">
+                                        <div><dt>Email</dt><dd><?= e($request['user_email'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Mobile number</dt><dd><?= e($request['phone'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Address</dt><dd><?= e($request['address'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Age</dt><dd><?= e((string) ($request['applicant_age'] ?? 'Not provided')) ?></dd></div>
+                                        <div><dt>Applied on</dt><dd><?= e($request['created_at'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Proof of identity</dt><dd><?php if ($request['has_id_proof']): ?><a href="admin.php?download_id_proof=<?= $requestId ?>">Download uploaded ID</a><?php else: ?>No ID on file<?php endif; ?></dd></div>
+                                    </dl>
+                                </section>
+                                <section class="screening-section">
+                                    <h4>Home and household</h4>
+                                    <dl class="screening-answers screening-grid">
+                                        <div><dt>Home type</dt><dd><?= e($request['home_type'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Housing status</dt><dd><?= e($request['housing_status'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Landlord permission</dt><dd><?= e($request['landlord_permission'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Other pets</dt><dd><?= e($request['has_pets'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Household</dt><dd><?= e($request['household_details'] ?: 'Not provided') ?></dd></div>
+                                    </dl>
+                                </section>
+                                <section class="screening-section">
+                                    <h4>Adoption and care</h4>
+                                    <dl class="screening-answers">
+                                        <div><dt>Reason for adopting</dt><dd><?= e($request['reason'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Pet experience</dt><dd><?= e($request['pet_experience'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Care plan</dt><dd><?= e($request['care_plan'] ?: 'Not provided') ?></dd></div>
+                                        <div><dt>Previous adoptions</dt><dd>
+                                            <?= (int) $request['previous_adoption_count'] ?>
+                                            <?php if (!empty($request['previous_adoption_history'])): ?>
+                                                <ul class="adoption-history">
+                                                    <?php foreach (explode('||', $request['previous_adoption_history']) as $historyItem): ?>
+                                                        <li><?= e($historyItem) ?></li>
+                                                    <?php endforeach; ?>
+                                                </ul>
+                                            <?php endif; ?>
+                                        </dd></div>
+                                        <div><dt>Agreements</dt><dd>Terms: <?= !empty($request['terms_accepted']) ? 'Accepted' : 'Not accepted' ?> &middot; Privacy: <?= !empty($request['privacy_consent']) ? 'Accepted' : 'Not accepted' ?></dd></div>
+                                    </dl>
+                                </section>
+                            </dialog>
+                        </article>
+                    <?php endforeach; ?>
+                </section>
             <?php endforeach; ?>
         </section>
 
@@ -531,6 +602,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
 <script>
 const decisionForm = document.querySelector('#bulk-decisions');
 const saveDecisions = decisionForm.querySelector('button');
+const pendingDecisions = document.querySelector('#pending-decisions');
 const decisionRows = Array.from(document.querySelectorAll('[data-decision-id]'), (row) => {
     const status = row.querySelector('select');
     const notes = row.querySelector('textarea');
@@ -539,7 +611,9 @@ const decisionRows = Array.from(document.querySelectorAll('[data-decision-id]'),
 const hasEdits = ({ status, notes, initialStatus, initialNotes }) =>
     status.value !== initialStatus || notes.value !== initialNotes;
 function updateSaveDecisions() {
-    saveDecisions.disabled = !decisionRows.some(hasEdits);
+    const count = decisionRows.filter(hasEdits).length;
+    saveDecisions.disabled = count === 0;
+    pendingDecisions.textContent = count ? `${count} unsaved ${count === 1 ? 'decision' : 'decisions'}` : '';
 }
 for (const { status, notes } of decisionRows) {
     status.addEventListener('change', updateSaveDecisions);
