@@ -51,6 +51,7 @@ function isActiveForm($formName, $activeForm) {
     <!--Link -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+    <link rel="stylesheet" href="footer-credits.css?v=<?= filemtime(__DIR__ . '/footer-credits.css') ?>">
     <link rel="stylesheet" href="navbar-profile.css?v=<?= filemtime(__DIR__ . '/navbar-profile.css') ?>">
     <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
@@ -287,14 +288,7 @@ function isActiveForm($formName, $activeForm) {
                     <a href="mailto:yrpotane1926lag@student.fatima.edu.ph"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> yrpotane1926lag@student.fatima.edu.ph</a>
                     <a href="tel:09123456789"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> 09123456789</a>
                 </div>
-                <div class="footer-credits">
-                    <p class="copyright-text">© 2026 PetPoint</p>
-                    <p class="developer-credit-label">Developed by</p>
-                    <ul class="developer-credit" role="list">
-                        <li>Yuri Ferenz Miguel R. Potane</li>
-                        <li>Ivan Miguel A. Regencia</li>
-                    </ul>
-                </div>
+                <?php require __DIR__ . '/footer-credits.php'; ?>
                 <div class="social-link-list">
                     <a href="#" class="social-link"><i class="fa-brands fa-facebook"></i></a>
                     <a href="#" class="social-link"><i class="fa-brands fa-instagram"></i></a>

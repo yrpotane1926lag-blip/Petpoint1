@@ -1241,7 +1241,7 @@ header .navbar {
 .history-list p { margin: 4px 0; font-size: 0.9rem; }
 @media screen and (max-width: 560px) { .favorite-card { grid-template-columns: 1fr; } .favorite-card img { height: 170px; } .pet-actions-three { grid-template-columns: 1fr; } .btn-favorite { width: 100%; } }
 
-.site-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 36px; padding: 20px max(22px, calc((100vw - 1200px) / 2)); background: var(--primary-color); color: #fff; font-size: 0.88rem; }
+.site-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-top: 36px; padding: 20px max(22px, calc((100vw - 1200px) / 2)); background: var(--primary-color); color: #fff; font-size: 0.88rem; }
 .footer-brand { color: #fff; font-weight: 700; }
 .footer-contact-links { display: flex; flex-wrap: wrap; gap: 18px; }
 .footer-contact-links a { color: #f8d9a7; min-width: 0; overflow-wrap: anywhere; }

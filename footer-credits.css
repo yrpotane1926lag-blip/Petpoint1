@@ -1,0 +1,19 @@
+.footer-credits {
+    display: grid;
+    gap: 4px;
+    max-width: min(100%, 32ch);
+}
+
+.footer-credits .developer-credit-label {
+    margin-top: 4px;
+    color: #d4c8cc;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.footer-credits .developer-credit {
+    display: grid;
+    gap: 2px;
+    color: #eee5e8;
+    font-size: 0.875rem;
+}
