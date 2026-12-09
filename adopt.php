@@ -21,7 +21,7 @@ function e(string $value): string
 
 function petBrowseUrl(array $query, array $overrides = []): string
 {
-    return 'adopt.php?' . http_build_query(array_replace($query, $overrides)) . '#pets';
+    return 'adopt.php?' . http_build_query(array_replace($query, $overrides)) . '#pet-search';
 }
 
 function petSearchTerm(string $query): string
@@ -267,6 +267,12 @@ $petRows = $petStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $hasMoreFilters = $breed !== '' || $size !== '' || $gender !== '' || $vaccinated !== '';
 $hasFilters = $hasMoreFilters || $search !== '' || $type !== '';
+$petCountLabel = number_format($petTotal) . ($petTotal === 1 ? ' pet' : ' pets') . match (true) {
+    $hasFilters => $petTotal === 1 ? ' matches your search' : ' match your search',
+    $tab === 'adopted' => ' already adopted',
+    $tab === 'reserved' => ' reserved',
+    default => ' accepting applications',
+};
 $showRecommendations = $tab === 'accepting' && $page === 1 && !$hasFilters;
 
 $applicationIdsByPet = [];
@@ -330,7 +336,7 @@ unset($_SESSION['flash_message']);
     <script src="adopt.js?v=<?= filemtime(__DIR__ . '/adopt.js') ?>" defer></script>
     <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
-<body>
+<body class="pet-browse-page">
     <header>
         <nav class="navbar section-content">
             <a href="index.php" class="nav-logo"><h2 class="logo-text"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</h2></a>
@@ -358,23 +364,28 @@ unset($_SESSION['flash_message']);
     </header>
 
     <main class="adoption-section">
-        <section class="page-title" id="pets">
-            <h2>Find Your New Best Friend</h2>
-            <p>Every pet deserves a loving home. Start your journey here.</p>
-            <?php if ($flash): ?><div class="flash-message"><?= e($flash) ?></div><?php endif; ?>
+        <section class="pets-banner" id="pets" aria-labelledby="pets-heading">
+            <img class="pets-banner-photo" src="img/pets-banner.webp" alt="" width="1440" height="785" fetchpriority="high">
+            <div class="pets-banner-content">
+                <h1 id="pets-heading">Find a Pet to Adopt</h1>
+                <p>Meet the pets looking for a home.</p>
+            </div>
         </section>
 
+        <div class="pet-search-band" id="pet-search">
+        <?php if ($flash): ?><div class="flash-message" role="status"><?= e($flash) ?></div><?php endif; ?>
         <nav class="pet-status-tabs" aria-label="Pet availability">
             <?php foreach ($petTabs as $value => $label): ?>
                 <a href="<?= e(petBrowseUrl($browseQuery, ['tab' => $value, 'page' => 1])) ?>" <?= $tab === $value ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
             <?php endforeach; ?>
         </nav>
 
-        <form class="filter-bar pet-browse-filters" method="get" action="adopt.php#pets" role="search" aria-label="Search pets">
+        <form class="filter-bar pet-browse-filters" method="get" action="adopt.php#pet-search" role="search" aria-label="Search pets">
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
             <div class="pet-filter-main">
-                <label>Search pets<input type="search" name="search" placeholder="Pet name, breed, or type" value="<?= e($search) ?>"></label>
+                <label class="pet-search-field">Search pets<input type="search" name="search" placeholder="Pet name, breed, or type" value="<?= e($search) ?>"></label>
                 <label>Pet type<select name="type"><option value="">All types</option><?php foreach (['Dog' => 'Dogs', 'Cat' => 'Cats', 'Rabbit' => 'Rabbits', 'Bird' => 'Birds', 'Fish' => 'Fish', 'Reptile' => 'Reptiles', 'Other' => 'Other'] as $value => $label): ?><option value="<?= $value ?>" <?= $type === (string) $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>
+                <button type="submit"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search</button>
             </div>
             <details class="pet-more-filters" <?= $hasMoreFilters ? 'open' : '' ?>>
                 <summary>More filters</summary>
@@ -385,16 +396,14 @@ unset($_SESSION['flash_message']);
                     <label>Vaccination<select name="vaccinated"><option value="">Any status</option><?php foreach (['1' => 'Vaccinated', '0' => 'Not vaccinated'] as $value => $label): ?><option value="<?= $value ?>" <?= $vaccinated === (string) $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>
                 </div>
             </details>
-            <div class="pet-filter-actions">
-                <button type="submit">Search</button>
-                <?php if ($hasFilters): ?><a href="<?= e(petBrowseUrl(['tab' => $tab])) ?>">Clear filters</a><?php endif; ?>
-            </div>
+            <?php if ($hasFilters): ?><a class="pet-clear-filters" href="<?= e(petBrowseUrl(['tab' => $tab])) ?>">Clear filters</a><?php endif; ?>
         </form>
+        </div>
 
         <section class="pet-listing-section" aria-labelledby="pet-results-heading">
             <div class="pet-results-heading">
                 <h2 id="pet-results-heading"><?= e($petTabs[$tab]) ?></h2>
-                <p><?= $petTotal ?> <?= $petTotal === 1 ? 'pet' : 'pets' ?> found</p>
+                <p><?= e($petCountLabel) ?></p>
             </div>
             <?php if (!$petRows): ?><p class="empty-state"><?= $hasFilters ? 'No pets match your filters.' : 'No pets in this section yet.' ?></p><?php endif; ?>
             <?php
