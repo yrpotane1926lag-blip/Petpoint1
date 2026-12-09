@@ -52,6 +52,7 @@ function initializePetPointTables(mysqli $conn): void
             role VARCHAR(20) NOT NULL DEFAULT 'USER',
             phone VARCHAR(30) NULL,
             address TEXT NULL,
+            profile_photo MEDIUMBLOB NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ");
@@ -60,6 +61,7 @@ function initializePetPointTables(mysqli $conn): void
     ensureColumn($conn, 'users', 'phone', "phone VARCHAR(30) NULL AFTER role");
     ensureColumn($conn, 'users', 'address', "address TEXT NULL AFTER phone");
     ensureColumn($conn, 'users', 'email_verified', "email_verified TINYINT(1) NOT NULL DEFAULT 1 AFTER address");
+    ensureColumn($conn, 'users', 'profile_photo', "profile_photo MEDIUMBLOB NULL");
     $conn->query("ALTER TABLE users MODIFY COLUMN role VARCHAR(20) NOT NULL DEFAULT 'USER'");
     $conn->query("UPDATE users SET role = UPPER(role)");
 

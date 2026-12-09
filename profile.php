@@ -10,6 +10,84 @@ if (!isset($_SESSION['email'])) {
 
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 
+const PROFILE_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+const PROFILE_PHOTO_MAX_DIMENSION = 4096;
+
+function profilePhotoMime(string $bytes): ?string
+{
+    if ($bytes === '' || strlen($bytes) > PROFILE_PHOTO_MAX_BYTES) {
+        return null;
+    }
+    $image = @getimagesizefromstring($bytes);
+    if (!$image || min($image[0], $image[1]) < 1 || max($image[0], $image[1]) > PROFILE_PHOTO_MAX_DIMENSION) {
+        return null;
+    }
+    return match ($image[2]) {
+        IMAGETYPE_JPEG => 'image/jpeg',
+        IMAGETYPE_PNG => 'image/png',
+        IMAGETYPE_WEBP => 'image/webp',
+        default => null,
+    };
+}
+
+$sessionEmail = $_SESSION['email'];
+if (($_GET['photo'] ?? '') === '1') {
+    session_write_close();
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    $stmt = $conn->prepare('SELECT profile_photo FROM users WHERE email = ? LIMIT 1');
+    $stmt->bind_param('s', $sessionEmail);
+    $stmt->execute();
+    $photo = $stmt->get_result()->fetch_column();
+    $mime = is_string($photo) ? profilePhotoMime($photo) : null;
+    if ($mime === null) {
+        http_response_code(404);
+        exit();
+    }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . strlen($photo));
+    echo $photo;
+    exit();
+}
+
+function updateProfilePhoto(mysqli $conn, string $email, bool $remove): array
+{
+    $token = $_POST['profile_photo_token'] ?? null;
+    if (!is_string($token) || !hash_equals($_SESSION['profile_photo_token'], $token)) {
+        return ['Your session could not be verified. Please try again.', true];
+    }
+
+    $photo = null;
+    if (!$remove) {
+        $file = $_FILES['profile_photo'] ?? [];
+        $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            return ['Choose a photo before saving.', true];
+        }
+        if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE || ($file['size'] ?? 0) > PROFILE_PHOTO_MAX_BYTES) {
+            return ['Choose a photo no larger than 2 MB.', true];
+        }
+        $path = $file['tmp_name'] ?? null;
+        if ($error !== UPLOAD_ERR_OK || !is_string($path) || !is_uploaded_file($path)) {
+            return ['The photo could not be uploaded. Please try again.', true];
+        }
+        $photo = file_get_contents($path, false, null, 0, PROFILE_PHOTO_MAX_BYTES + 1);
+        if (!is_string($photo) || profilePhotoMime($photo) === null) {
+            return ['Choose a JPEG, PNG, or WebP photo up to 2 MB and 4096 px per side.', true];
+        }
+    }
+
+    try {
+        $stmt = $conn->prepare('UPDATE users SET profile_photo = ? WHERE email = ?');
+        $stmt->bind_param('ss', $photo, $email);
+        $stmt->execute();
+    } catch (mysqli_sql_exception $exception) {
+        error_log('PetPoint profile photo update failed: ' . $exception->getCode());
+        return ['The profile picture could not be saved. Please try again.', true];
+    }
+    return [$remove ? 'Profile picture removed.' : 'Profile picture updated.', false];
+}
+
 function profileApplicationStatus(array $application): array
 {
     return match ($application['status']) {
@@ -33,9 +111,18 @@ $applicationView = ($_GET['status'] ?? '') === 'past' ? 'past' : 'active';
 $selectedApplication = filter_var($_GET['application'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
 $flash = $_SESSION['flash_message'] ?? '';
-unset($_SESSION['flash_message']);
+$flashError = $_SESSION['profile_photo_error'] ?? false;
+unset($_SESSION['flash_message'], $_SESSION['profile_photo_error']);
+$_SESSION['profile_photo_token'] ??= bin2hex(random_bytes(32));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (($_GET['profile_photo'] ?? '') === '1') {
+        [$_SESSION['flash_message'], $_SESSION['profile_photo_error']] = updateProfilePhoto(
+            $conn, $sessionEmail, isset($_POST['remove_profile_photo'])
+        );
+        header('Location: profile.php?tab=settings', true, 303);
+        exit();
+    }
     if (isset($_POST['update_profile'])) {
         $name = trim($_POST['name']);
         $enteredPhone = $_POST['phone'] ?? '';
@@ -89,12 +176,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$userStmt = $conn->prepare("SELECT name, email, role, phone, address, created_at FROM users WHERE email = ? LIMIT 1");
+$userStmt = $conn->prepare("SELECT name, email, role, phone, address, created_at, profile_photo IS NOT NULL AS has_profile_photo FROM users WHERE email = ? LIMIT 1");
 $userStmt->bind_param("s", $_SESSION['email']);
 $userStmt->execute();
 $user = $userStmt->get_result()->fetch_assoc();
 
 $profileName = $user['name'] ?? ($_SESSION['name'] ?? 'User');
+$hasProfilePhoto = !empty($user['has_profile_photo']);
 $profileEmail = $user['email'] ?? ($_SESSION['email'] ?? '');
 $profileRole = strtoupper($user['role'] ?? ($_SESSION['role'] ?? 'USER'));
 $profilePhone = $user['phone'] ?? '';
@@ -155,7 +243,10 @@ if ($tab === 'favorites') {
 <main class="profile-page profile-workspace">
     <section class="profile-hero">
         <div class="profile-hero-main">
-            <div class="profile-avatar" aria-hidden="true"><i class="uil uil-user"></i></div>
+            <div class="profile-avatar" aria-hidden="true">
+                <i class="uil uil-user"></i>
+                <?php if ($hasProfilePhoto): ?><img src="profile.php?photo=1" alt=""><?php endif; ?>
+            </div>
             <h1><?= e($profileName) ?></h1>
         </div>
         <a class="profile-outline-action" href="adopt.php#pets">Browse Pets</a>
@@ -167,7 +258,7 @@ if ($tab === 'favorites') {
         <?php endforeach; ?>
     </nav>
 
-    <?php if ($flash): ?><div class="flash-message profile-flash" role="status"><?= e($flash) ?></div><?php endif; ?>
+    <?php if ($flash): ?><div class="flash-message profile-flash<?= $flashError ? ' profile-flash-error' : '' ?>" role="<?= $flashError ? 'alert' : 'status' ?>"><?= e($flash) ?></div><?php endif; ?>
 
     <?php if ($tab === 'applications'): ?>
         <section class="profile-workspace-section" aria-labelledby="profile-applications-heading">
@@ -276,6 +367,27 @@ if ($tab === 'favorites') {
     <?php else: ?>
         <section class="profile-workspace-section" aria-labelledby="profile-settings-heading">
             <h2 id="profile-settings-heading">Account Settings</h2>
+            <section class="profile-photo-settings" id="profile-picture" aria-labelledby="profile-picture-heading">
+                <div class="profile-avatar profile-avatar-preview" aria-hidden="true">
+                    <i class="uil uil-user"></i>
+                    <?php if ($hasProfilePhoto): ?><img src="profile.php?photo=1" alt=""><?php endif; ?>
+                </div>
+                <div class="profile-photo-fields">
+                    <h3 id="profile-picture-heading">Profile Picture</h3>
+                    <form method="post" action="profile.php?tab=settings&amp;profile_photo=1" enctype="multipart/form-data" class="profile-form">
+                        <input type="hidden" name="profile_photo_token" value="<?= e($_SESSION['profile_photo_token']) ?>">
+                        <label for="profilePhoto" class="profile-visually-hidden">Choose a profile picture</label>
+                        <input id="profilePhoto" type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" aria-describedby="profilePhotoHint" required>
+                        <p id="profilePhotoHint" class="profile-photo-hint">JPEG, PNG, or WebP. Up to 2 MB and 4096 px per side.</p>
+                        <div class="profile-form-actions">
+                            <button class="submit-btn" type="submit"><?= $hasProfilePhoto ? 'Replace Picture' : 'Save Picture' ?></button>
+                            <?php if ($hasProfilePhoto): ?>
+                                <button class="profile-outline-action" type="submit" name="remove_profile_photo" value="1" formnovalidate>Remove Picture</button>
+                            <?php endif; ?>
+                        </div>
+                    </form>
+                </div>
+            </section>
             <div class="profile-settings-grid">
                 <section>
                     <h3>Contact Details</h3>
