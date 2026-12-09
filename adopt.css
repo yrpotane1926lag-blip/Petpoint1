@@ -1192,7 +1192,7 @@ header .navbar {
 .pet-filter-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
 .pet-browse-filters label { display: grid; gap: 6px; min-width: 0; font-weight: 600; color: var(--primary-color); }
 .pet-more-filters { padding-top: 8px; border-top: 1px solid #eadfd8; }
-.pet-more-filters summary, .pet-recommendations summary { width: fit-content; padding: 7px 0; font-weight: 700; cursor: pointer; color: var(--primary-color); }
+.pet-more-filters summary { width: fit-content; padding: 7px 0; font-weight: 700; cursor: pointer; color: var(--primary-color); }
 .pet-filter-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 12px; padding: 8px 0; }
 .pet-filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .pet-results-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin: 0 auto 16px; color: var(--primary-color); }
@@ -1208,7 +1208,9 @@ header .navbar {
 .details-actions [hidden] { display: none; }
 .pet-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin: 20px 0 0; color: var(--primary-color); font-weight: 700; }
 .pet-pagination a { display: inline-flex; min-height: 44px; align-items: center; padding: 8px 12px; border-radius: 6px; color: var(--primary-color); background: #fff; }
-.pet-recommendations { margin-top: 24px; }
+.pet-recommendations .pet-browse-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 225px), 1fr));
+}
 .profile-application-card[id] { scroll-margin-top: 90px; }
 .profile-application-card:target { border-color: var(--primary-color); }
 @media (max-width: 560px) {
@@ -1353,6 +1355,17 @@ header .navbar {
     .pet-search-band .pet-status-tabs a { min-width: 0; padding: 5px 4px; font-size: 0.78rem; line-height: 1.25; }
     .pet-search-band .pet-filter-main { grid-template-columns: minmax(0, 1fr) auto; }
     .pet-search-field { grid-column: 1 / -1; }
+    .pet-recommendations .pet-browse-grid {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: min(83%, 275px);
+        justify-content: start;
+        gap: 12px;
+        padding: 2px 2px 12px;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+    }
+    .pet-recommendations .pet-card { scroll-snap-align: start; }
 }
 
 @media (max-width: 380px) {

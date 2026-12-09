@@ -401,20 +401,19 @@ unset($_SESSION['flash_message']);
         </form>
         </div>
 
-        <section class="pet-listing-section" aria-labelledby="pet-results-heading">
-            <div class="pet-results-heading">
-                <h2 id="pet-results-heading"><?= e($petTabs[$tab]) ?></h2>
-                <p><?= e($petCountLabel) ?></p>
-            </div>
-            <?php if (!$petRows): ?><p class="empty-state"><?= $hasFilters ? 'No pets match your filters.' : 'No pets in this section yet.' ?></p><?php endif; ?>
-            <?php
-            $cardGroups = [$petRows];
-            if ($recommendedPets) $cardGroups[] = $recommendedPets;
-            ?>
-            <?php foreach ($cardGroups as $groupIndex => $cards): ?>
-                <?php if ($groupIndex > 0): ?>
-                    <details class="recommendations-section pet-recommendations">
-                        <summary>Recommended for You</summary>
+        <?php
+        $cardGroups = $recommendedPets ? ['recommended' => $recommendedPets] : [];
+        $cardGroups['results'] = $petRows;
+        ?>
+        <?php foreach ($cardGroups as $group => $cards): ?>
+            <?php $isRecommendation = $group === 'recommended'; ?>
+            <section class="pet-listing-section<?= $isRecommendation ? ' pet-recommendations' : '' ?>" aria-labelledby="pet-<?= $group ?>-heading">
+                <div class="pet-results-heading">
+                    <h2 id="pet-<?= $group ?>-heading"><?= $isRecommendation ? 'Recommended for You' : e($petTabs[$tab]) ?></h2>
+                    <?php if (!$isRecommendation): ?><p><?= e($petCountLabel) ?></p><?php endif; ?>
+                </div>
+                <?php if (!$cards): ?>
+                    <p class="empty-state"><?= $hasFilters ? 'No pets match your filters.' : 'No pets in this section yet.' ?></p>
                 <?php endif; ?>
                 <div class="pet-container pet-browse-grid">
                     <?php foreach ($cards as $pet): ?>
@@ -448,17 +447,15 @@ unset($_SESSION['flash_message']);
                         </article>
                     <?php endforeach; ?>
                 </div>
-                <?php if ($groupIndex === 0 && $pageCount > 1): ?>
+                <?php if (!$isRecommendation && $pageCount > 1): ?>
                     <nav class="pet-pagination" aria-label="Pet listing pagination">
                         <?php if ($page > 1): ?><a href="<?= e(petBrowseUrl($browseQuery, ['page' => $page - 1])) ?>" rel="prev">Previous</a><?php endif; ?>
                         <span>Page <?= $page ?> of <?= $pageCount ?></span>
                         <?php if ($page < $pageCount): ?><a href="<?= e(petBrowseUrl($browseQuery, ['page' => $page + 1])) ?>" rel="next">Next</a><?php endif; ?>
                     </nav>
-                <?php elseif ($groupIndex > 0): ?>
-                    </details>
                 <?php endif; ?>
-            <?php endforeach; ?>
-        </section>
+            </section>
+        <?php endforeach; ?>
 
     </main>
 
