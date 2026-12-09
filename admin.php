@@ -170,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $compatibility = trim($_POST['compatibility'] ?? '');
         $spayedNeutered = trim($_POST['spayed_neutered'] ?? 'Unknown');
         $specialNeeds = trim($_POST['special_needs'] ?? '');
-        $intakeDate = trim($_POST['intake_date'] ?? '');
+        $intakeDate = trim($_POST['intake_date'] ?? '') ?: null;
         $vaccinated = match ($_POST['vaccinated'] ?? '') {
             '1' => 1,
             '0' => 0,
@@ -529,6 +529,9 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
     <title>PetPoint | Admin Dashboard</title>
     <link rel="stylesheet" href="admin.css?v=<?= filemtime(__DIR__ . '/admin.css') ?>">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+    <link rel="stylesheet" href="page-actions.css?v=<?= filemtime(__DIR__ . '/page-actions.css') ?>">
+    <script src="admin.js?v=<?= filemtime(__DIR__ . '/admin.js') ?>" defer></script>
+    <script src="page-actions.js?v=<?= filemtime(__DIR__ . '/page-actions.js') ?>" defer></script>
 </head>
 <body>
 <div class="admin-wrapper">
@@ -547,7 +550,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
         <div class="sidebar-footer"><a href="logout.php"><span class="nav-paw" aria-hidden="true">🐾</span>Sign Out</a></div>
     </nav>
 
-    <main class="content" id="dashboard">
+    <main class="content" id="dashboard" data-live-page>
         <header class="content-header"><div><h1>Welcome back, Admin!</h1><p>Manage listings, adoption requests, users, and reports.</p></div><div class="content-actions"><a href="profile.php" class="admin-profile-shortcut" title="My Profile"><?= e(strtoupper(substr($_SESSION['name'] ?? 'A', 0, 1))) ?></a><a class="btn-add" href="#pet-form">+ Add New Pet</a></div></header>
         <div class="stats-container">
             <div class="stat-card"><h3><?= $totalPets ?></h3><p>Total Pets</p></div><div class="stat-card"><h3><?= $availablePets ?></h3><p>Available Pets</p></div><div class="stat-card"><h3><?= $unavailablePets ?></h3><p>Not Available</p></div><div class="stat-card"><h3><?= $totalApplications ?></h3><p>Total Applications</p></div><div class="stat-card"><h3><?= $pendingAdoptions ?></h3><p>Pending</p></div><div class="stat-card"><h3><?= $approvedAdoptions ?></h3><p>Approved</p></div><div class="stat-card"><h3><?= $rejectedAdoptions ?></h3><p>Rejected</p></div><div class="stat-card"><h3><?= $totalUsers ?></h3><p>Users</p></div>
@@ -818,107 +821,17 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
             <?php endif; ?>
             <?php renderAdminPagination($listQuery, 'users', 'user_page', $userTotal, 'accounts'); ?>
         </section>
+        <script id="admin-chart-data" type="application/json"><?= json_encode([
+            'statusLabels' => $chartStatusLabels,
+            'statusValues' => $chartStatusValues,
+            'typeLabels' => $chartTypeLabels,
+            'typeValues' => $chartTypeValues,
+            'monthlyLabels' => $chartMonthlyLabels,
+            'monthlyValues' => $chartMonthlyValues,
+            'outcomeLabels' => $statusOptions,
+            'outcomeCounts' => $outcomeCounts,
+        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
     </main>
 </div>
-<script>
-const decisionForm = document.querySelector('#bulk-decisions');
-const saveDecisions = decisionForm.querySelector('button');
-const pendingDecisions = document.querySelector('#pending-decisions');
-const decisionRows = Array.from(document.querySelectorAll('[data-decision-id]'), (row) => {
-    const status = row.querySelector('select');
-    const notes = row.querySelector('textarea');
-    return { id: row.dataset.decisionId, status, notes, initialStatus: status.value, initialNotes: notes.value };
-});
-const hasEdits = ({ status, notes, initialStatus, initialNotes }) =>
-    status.value !== initialStatus || notes.value !== initialNotes;
-function warnUnsavedDecisions(event) {
-    event.preventDefault();
-    event.returnValue = true;
-}
-function updateSaveDecisions() {
-    const count = decisionRows.filter(hasEdits).length;
-    if (count) {
-        window.addEventListener('beforeunload', warnUnsavedDecisions);
-    } else {
-        window.removeEventListener('beforeunload', warnUnsavedDecisions);
-    }
-    saveDecisions.disabled = count === 0;
-    pendingDecisions.textContent = count ? `${count} unsaved ${count === 1 ? 'decision' : 'decisions'}` : '';
-}
-for (const { status, notes } of decisionRows) {
-    status.addEventListener('change', updateSaveDecisions);
-    notes.addEventListener('input', updateSaveDecisions);
-}
-decisionForm.addEventListener('submit', (event) => {
-    const changes = decisionRows.filter(hasEdits);
-    if (!changes.length) {
-        event.preventDefault();
-        return;
-    }
-    if (changes.some(({ status, initialStatus }) => status.value === "Completed" && initialStatus !== "Completed")
-        && !window.confirm("Completing an adoption closes its waitlist, rejects the remaining applicants, and sends them an email. Save decisions?")) {
-        event.preventDefault();
-        return;
-    }
-    decisionForm.elements.decisions.value = JSON.stringify(Object.fromEntries(changes.map(({ id, status, notes }) =>
-        [id, { status: status.value, notes: notes.value }])));
-    window.removeEventListener('beforeunload', warnUnsavedDecisions);
-    saveDecisions.disabled = true;
-});
-window.addEventListener('pageshow', updateSaveDecisions);
-for (const button of document.querySelectorAll('[data-screening]')) {
-    button.addEventListener('click', () => document.getElementById(button.dataset.screening).showModal());
-}
-
-window.addEventListener('DOMContentLoaded', () => {
-    if (typeof Chart === 'undefined') return;
-
-    const statusLabels = <?= json_encode($chartStatusLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const statusValues = <?= json_encode($chartStatusValues) ?>;
-    const typeLabels = <?= json_encode($chartTypeLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const typeValues = <?= json_encode($chartTypeValues) ?>;
-    const monthlyLabels = <?= json_encode($chartMonthlyLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const monthlyValues = <?= json_encode($chartMonthlyValues) ?>;
-    const palette = ['#f3961c', '#3b141c', '#3b82f6', '#16a34a', '#9333ea'];
-
-    new Chart(document.querySelector('#availabilityChart'), {
-        type: 'doughnut',
-        data: { labels: statusLabels, datasets: [{ data: statusValues, backgroundColor: palette, borderWidth: 0 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
-    });
-
-    new Chart(document.querySelector('#petTypeChart'), {
-        type: 'bar',
-        data: { labels: typeLabels, datasets: [{ label: 'Pets', data: typeValues, backgroundColor: '#f3961c', borderRadius: 6 }] },
-        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { display: false } } }
-    });
-
-    new Chart(document.querySelector('#applicationOutcomesChart'), {
-        type: 'bar',
-        data: {
-            labels: <?= json_encode($statusOptions) ?>,
-            datasets: [{
-                label: 'Applications',
-                data: <?= json_encode($outcomeCounts) ?>,
-                backgroundColor: ['#a85e04', '#2563a6', '#218051', '#a83443', '#654599'],
-                borderRadius: 5
-            }]
-        },
-        options: {
-            indexAxis: 'y',
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: { x: { beginAtZero: true, suggestedMax: 1, ticks: { precision: 0 } } },
-            plugins: { legend: { display: false } }
-        }
-    });
-
-    new Chart(document.querySelector('#monthlyApplicationsChart'), {
-        type: 'line',
-        data: { labels: monthlyLabels, datasets: [{ label: 'Applications', data: monthlyValues, borderColor: '#3b141c', backgroundColor: 'rgba(243, 150, 28, 0.2)', fill: true, tension: 0.3, pointBackgroundColor: '#f3961c', pointRadius: 5 }] },
-        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
-    });
-});
-</script>
 </body>
 </html>

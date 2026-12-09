@@ -19,11 +19,20 @@ const detailsApplicationLink = document.querySelector("#detailsApplicationLink")
 const policyModal = document.querySelector("#policyModal");
 const contactModal = document.querySelector("#contactModal");
 
-document.querySelectorAll(".pet-image img").forEach((image) => {
-    const showFallback = () => image.parentElement.classList.add("is-missing");
-    image.addEventListener("error", showFallback, { once: true });
-    if (!image.getAttribute("src") || (image.complete && image.naturalWidth === 0)) showFallback();
-});
+function checkPetImages() {
+    document.querySelectorAll(".pet-image img").forEach((image) => {
+        if (!image.getAttribute("src") || (image.complete && image.naturalWidth === 0)) {
+            image.parentElement.classList.add("is-missing");
+        }
+    });
+}
+
+document.addEventListener("error", (event) => {
+    if (event.target instanceof HTMLImageElement && event.target.parentElement?.classList.contains("pet-image")) {
+        event.target.parentElement.classList.add("is-missing");
+    }
+}, true);
+checkPetImages();
 
 function openModal(modal) {
     modal.classList.add("is-open");
@@ -35,12 +44,13 @@ function closeModal(modal) {
     modal.setAttribute("aria-hidden", "true");
 }
 
-document.querySelectorAll("[data-open-adopt]").forEach((button) => {
-    button.addEventListener("click", () => {
+document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-open-adopt]");
+    if (button && adoptModal) {
         document.querySelector("#adoptPetId").value = button.dataset.petId;
         document.querySelector("#adoptPetName").textContent = `Applying for ${button.dataset.petName}`;
         openModal(adoptModal);
-    });
+    }
 });
 
 document.querySelectorAll(".open-policy-modal").forEach((link) => {
@@ -57,8 +67,9 @@ document.querySelectorAll(".open-contact-modal").forEach((link) => {
     });
 });
 
-document.querySelectorAll("[data-open-details]").forEach((button) => {
-    button.addEventListener("click", () => {
+document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-open-details]");
+    if (button && detailsModal) {
         if (button.dataset.petId) {
             fetch("adopt.php", {
                 method: "POST",
@@ -89,7 +100,28 @@ document.querySelectorAll("[data-open-details]").forEach((button) => {
             ? "You have an application for this pet."
             : canApply ? "Applications are reviewed by an administrator." : "This pet is not accepting applications.";
         openModal(detailsModal);
-    });
+    }
+});
+
+document.addEventListener("petpoint:updated", (event) => {
+    checkPetImages();
+    const form = adoptModal?.querySelector(".adoption-application-form");
+    if (!form) return;
+    const resultsUrl = new URL(location.href);
+    resultsUrl.hash = "pet-search";
+    form.action = resultsUrl;
+    if (event.detail.form !== form) return;
+    const feedback = document.querySelector(".pet-search-band .flash-message");
+    if (feedback?.hasAttribute("data-application-submitted")) {
+        form.reset();
+        closeModal(adoptModal);
+        feedback.scrollIntoView({ block: "nearest" });
+    } else if (feedback) {
+        feedback.classList.add("page-action-error");
+        feedback.setAttribute("role", "alert");
+        form.prepend(feedback);
+        feedback.scrollIntoView({ block: "nearest" });
+    }
 });
 
 detailsAdoptButton?.addEventListener("click", () => {

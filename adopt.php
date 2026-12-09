@@ -164,7 +164,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['flash_message'] = $alreadyQueued
                     ? 'You already have an application in this queue.'
                     : 'This pet is no longer accepting applications.';
-                header($alreadyQueued ? 'Location: profile.php' : 'Location: adopt.php#pets');
+                $openProfile = $alreadyQueued && ($_SERVER['HTTP_X_PETPOINT_UPDATE'] ?? '') !== '1';
+                header($openProfile ? 'Location: profile.php' : 'Location: ' . petBrowseUrl($browseQuery));
                 exit();
             }
             $stmt = $conn->prepare("
@@ -219,7 +220,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         sendPetPointMail($contactEmail, $subject, $message, $userEmail);
 
         $_SESSION['flash_message'] = 'Application submitted. You are in the queue for admin review.';
-        header("Location: profile.php");
+        if (($_SERVER['HTTP_X_PETPOINT_UPDATE'] ?? '') === '1') {
+            $_SESSION['application_submitted'] = true;
+            header('Location: ' . petBrowseUrl($browseQuery), true, 303);
+        } else {
+            header('Location: profile.php');
+        }
         exit();
     }
 }
@@ -321,7 +327,8 @@ if ($showRecommendations && ($typePreferences || $breedPreferences || $sizePrefe
 }
 
 $flash = $_SESSION['flash_message'] ?? '';
-unset($_SESSION['flash_message']);
+$applicationSubmitted = !empty($_SESSION['application_submitted']);
+unset($_SESSION['flash_message'], $_SESSION['application_submitted']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -330,11 +337,13 @@ unset($_SESSION['flash_message']);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PetPoint | Adopt</title>
     <link rel="stylesheet" href="adopt.css?v=<?= filemtime(__DIR__ . '/adopt.css') ?>">
+    <link rel="stylesheet" href="page-actions.css?v=<?= filemtime(__DIR__ . '/page-actions.css') ?>">
     <link rel="stylesheet" href="footer-credits.css?v=<?= filemtime(__DIR__ . '/footer-credits.css') ?>">
     <link rel="stylesheet" href="navbar-profile.css?v=<?= filemtime(__DIR__ . '/navbar-profile.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
     <script src="adopt.js?v=<?= filemtime(__DIR__ . '/adopt.js') ?>" defer></script>
+    <script src="page-actions.js?v=<?= filemtime(__DIR__ . '/page-actions.js') ?>" defer></script>
     <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
 <body class="pet-browse-page">
@@ -364,7 +373,7 @@ unset($_SESSION['flash_message']);
         </nav>
     </header>
 
-    <main class="adoption-section">
+    <main class="adoption-section" data-live-page>
         <section class="pets-banner" id="pets" aria-labelledby="pets-heading">
             <img class="pets-banner-photo" src="img/pets-banner.webp" alt="" width="1440" height="785" fetchpriority="high">
             <div class="pets-banner-content">
@@ -374,7 +383,7 @@ unset($_SESSION['flash_message']);
         </section>
 
         <div class="pet-search-band" id="pet-search">
-        <?php if ($flash): ?><div class="flash-message" role="status"><?= e($flash) ?></div><?php endif; ?>
+        <?php if ($flash): ?><div class="flash-message" role="status" <?= $applicationSubmitted ? 'data-application-submitted' : '' ?>><?= e($flash) ?></div><?php endif; ?>
         <nav class="pet-status-tabs" aria-label="Pet availability">
             <?php foreach ($petTabs as $value => $label): ?>
                 <a href="<?= e(petBrowseUrl($browseQuery, ['tab' => $value, 'page' => 1])) ?>" <?= $tab === $value ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
@@ -470,7 +479,7 @@ unset($_SESSION['flash_message']);
             <button class="modal-close" type="button" aria-label="Close adoption application" data-close-modal>&times;</button>
             <h2 id="adoptionApplicationTitle">Adoption Application</h2>
             <p class="modal-subtitle" id="adoptPetName"></p>
-            <form method="post" action="adopt.php" enctype="multipart/form-data" class="adoption-application-form">
+            <form method="post" action="<?= e(petBrowseUrl($browseQuery)) ?>" enctype="multipart/form-data" class="adoption-application-form" data-live-form>
                 <input type="hidden" name="adoption_submit_csrf" value="<?= e($_SESSION['adoption_submit_csrf']) ?>">
                 <input type="hidden" name="pet_id" id="adoptPetId">
 
