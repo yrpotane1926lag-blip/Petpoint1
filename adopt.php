@@ -367,7 +367,7 @@ unset($_SESSION['flash_message']);
         <section class="pets-banner" id="pets" aria-labelledby="pets-heading">
             <img class="pets-banner-photo" src="img/pets-banner.webp" alt="" width="1440" height="785" fetchpriority="high">
             <div class="pets-banner-content">
-                <h1 id="pets-heading">Find a Pet to Adopt</h1>
+                <h1 id="pets-heading"><span aria-hidden="true">&#128062;</span>&nbsp;Find a Pet to Adopt</h1>
                 <p>Meet the pets looking for a home.</p>
             </div>
         </section>
