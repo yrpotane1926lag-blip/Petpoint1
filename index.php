@@ -289,7 +289,11 @@ function isActiveForm($formName, $activeForm) {
                 </div>
                 <div class="footer-credits">
                     <p class="copyright-text">© 2026 PetPoint</p>
-                    <p class="developer-credit">Developed by Yuri Ferenz Miguel R. Potane and Ivan Miguel A. Regencia</p>
+                    <p class="developer-credit-label">Developed by</p>
+                    <ul class="developer-credit" role="list">
+                        <li>Yuri Ferenz Miguel R. Potane</li>
+                        <li>Ivan Miguel A. Regencia</li>
+                    </ul>
                 </div>
                 <div class="social-link-list">
                     <a href="#" class="social-link"><i class="fa-brands fa-facebook"></i></a>
