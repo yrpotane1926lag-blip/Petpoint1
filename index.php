@@ -1,5 +1,6 @@
 <?php
 session_start();
+require __DIR__ . '/support-contact.php';
 $googleClientId = getenv('PETPOINT_GOOGLE_CLIENT_ID') ?: '';
 if (empty($_SESSION['google_login_csrf'])) {
     $_SESSION['google_login_csrf'] = bin2hex(random_bytes(32));
@@ -51,7 +52,7 @@ function isActiveForm($formName, $activeForm) {
     <!--Link -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
-    <link rel="stylesheet" href="footer-credits.css?v=<?= filemtime(__DIR__ . '/footer-credits.css') ?>">
+    <link rel="stylesheet" href="site-footer.css?v=<?= filemtime(__DIR__ . '/site-footer.css') ?>">
     <link rel="stylesheet" href="navbar-profile.css?v=<?= filemtime(__DIR__ . '/navbar-profile.css') ?>">
     <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
@@ -281,28 +282,7 @@ function isActiveForm($formName, $activeForm) {
                 </li>
             </ul>
          </section>
-         <footer class="footer-section" id="contact">
-            <div class="section-content">
-                <div class="footer-contact">
-                    <strong><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</strong>
-                    <a href="mailto:yrpotane1926lag@student.fatima.edu.ph"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> yrpotane1926lag@student.fatima.edu.ph</a>
-                    <a href="tel:09123456789"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> 09123456789</a>
-                </div>
-                <?php require __DIR__ . '/footer-credits.php'; ?>
-                <div class="social-link-list">
-                    <a href="#" class="social-link"><i class="fa-brands fa-facebook"></i></a>
-                    <a href="#" class="social-link"><i class="fa-brands fa-instagram"></i></a>
-                    <a href="#" class="social-link"><i class="fa-brands fa-tiktok"></i></a>
-                </div>
-                <p class="policy-text">
-                    <a href="terms.php" class="policy-link open-policy-modal">Privacy policy</a>
-                    <span class="seperator">・</span>
-                    <a href="terms.php" class="policy-link open-policy-modal">Terms of service</a>
-                    <span class="seperator">・</span>
-                    <a href="#contact" class="policy-link open-contact-modal">Contact Us</a>
-                </p>
-            </div>
-          </footer>
+        <?php require __DIR__ . '/site-footer.php'; ?>
     </main>
 
     <div class="policy-modal" id="policyModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="policyModalTitle">
@@ -310,12 +290,18 @@ function isActiveForm($formName, $activeForm) {
             <button class="policy-modal-close" type="button" aria-label="Close terms and privacy policy">&times;</button>
             <p class="policy-modal-kicker">PetPoint policy</p>
             <h2 id="policyModalTitle">Terms and Privacy Policy</h2>
+            <div data-policy-topic="terms">
             <h3>Responsible Adoption</h3><p>Applicants must provide truthful information and commit to safe shelter, food, veterinary care, exercise, and responsible lifelong care. Pets must not be abandoned, harmed, or resold.</p>
+            </div>
+            <div data-policy-topic="privacy">
             <h3>Information We Collect</h3><p>PetPoint collects account, contact, and adoption application information only when it is needed for adoption management. Adoption applications include an ID document for identity verification by authorized administrators.</p>
             <h3>How We Use Information</h3><p>Information is used to process applications, contact applicants, manage pet records, and provide account features. Only authorized administrators can review adoption records.</p>
             <h3>Recommendations</h3><p>PetPoint may use pet views, favorites, and applications to suggest similar available pets. Recommendations do not automatically approve or reject an adoption application.</p>
             <h3>Data Protection</h3><p>Passwords are securely hashed. The system uses role-based access and prepared database queries to help protect records.</p>
+            </div>
+            <div data-policy-topic="combined">
             <h3>Consent</h3><p>By creating an account or submitting an application, you confirm that your information is accurate and you agree to these terms and privacy conditions.</p>
+            </div>
         </section>
     </div>
     <div class="contact-modal" id="contactModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
@@ -323,8 +309,8 @@ function isActiveForm($formName, $activeForm) {
             <button class="contact-modal-close" type="button" aria-label="Close contact details">&times;</button>
             <p class="contact-modal-kicker">PetPoint support</p>
             <h2 id="contactModalTitle">Contact Us</h2>
-            <a href="mailto:yrpotane1926lag@student.fatima.edu.ph"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> yrpotane1926lag@student.fatima.edu.ph</a>
-            <a href="tel:09123456789"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> 09123456789</a>
+            <a href="mailto:<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> <?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?></a>
+            <a href="tel:<?= htmlspecialchars($contactNumber, ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> <?= htmlspecialchars($contactNumber, ENT_QUOTES, 'UTF-8') ?></a>
         </section>
     </div>
     <script src="script.js?v=<?= filemtime(__DIR__ . '/script.js') ?>"></script>

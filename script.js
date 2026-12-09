@@ -73,6 +73,13 @@ const policyModalClose = document.querySelector(".policy-modal-close");
 document.querySelectorAll(".open-policy-modal").forEach((link) => {
     link.addEventListener("click", (event) => {
         event.preventDefault();
+        const topic = link.dataset.policy;
+        policyModal.querySelector("#policyModalTitle").textContent = topic === "terms"
+            ? "Responsible Adoption Terms"
+            : topic === "privacy" ? "Privacy Policy" : "Terms and Privacy Policy";
+        policyModal.querySelectorAll("[data-policy-topic]").forEach((section) => {
+            section.hidden = Boolean(topic) && section.dataset.policyTopic !== topic;
+        });
         policyModal.classList.add("is-open");
         policyModal.setAttribute("aria-hidden", "false");
     });

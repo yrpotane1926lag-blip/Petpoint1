@@ -643,42 +643,6 @@ form button[type="submit"] { /* login */
     font-weight: var(--font-weight-semibold);
 }
 
-.footer-section {
-    padding: 20px 0;
-    background: var(--dark-color);
-}
-
-.footer-section .section-content {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.footer-section :where(.copyright-text, .social-link, .policy-link) {
-    color: var(--white-color);
-    transition: 0.2s ease;
-}
-
-.footer-section .social-link-list {
-    display: flex;
-    gap: 25px;
-}
-
-.footer-section .social-link-list .social-link {
-    font-size: var(--font-size-l);
-}
-
-.footer-section .social-link-list .social-link:hover,
-.footer-section .policy-text .policy-link:hover {
-    color: var(--secondary-color);
-}
-
-.footer-section .policy-text .seperator {
-    margin: 0 5px;
-    color: var(--white-color);
-}
-
 
 /* Responsive media query */
 @media screen and (max-width: 900px) {
@@ -786,10 +750,6 @@ form button[type="submit"] { /* login */
         width: calc(100% / 2 - 30px);
     }
 
-    .footer-section .section-content {
-        flex-direction: column;
-        gap: 20px;
-    }
 }
 
 /* Login/Signup Responsive */
@@ -836,14 +796,8 @@ form button[type="submit"] { /* login */
 .reset-message.info { border-color: #b6d4fe; color: #084298; background: #cfe2ff; }
 .reset-panel > a { display: inline-block; margin-top: 18px; color: var(--primary-color); }
 
-.footer-section .section-content { gap: 24px; }
-.footer-contact { display: grid; gap: 4px; color: var(--white-color); font-size: 0.9rem; }
-.footer-contact a { color: #f8d9a7; }
-.footer-contact a i,
 .contact-modal-panel a i { width: 18px; margin-right: 7px; color: var(--secondary-color); }
-.footer-contact a span,
 .contact-modal-panel a span { display: inline-block; min-width: 48px; font-weight: 700; }
-.footer-contact a:hover { color: var(--secondary-color); }
 .contact-modal { position: fixed; inset: 0; z-index: 1210; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(20, 15, 16, 0.52); }
 .contact-modal.is-open { display: flex; }
 .contact-modal-panel { position: relative; display: grid; gap: 12px; width: min(360px, 100%); padding: 28px; border-radius: 8px; background: #fff; box-shadow: 0 18px 48px rgba(0,0,0,.22); }
@@ -852,7 +806,3 @@ form button[type="submit"] { /* login */
 .contact-modal-panel a:hover { color: #a85400; }
 .contact-modal-kicker { color: #a85400; font-size: .78rem; font-weight: 700; text-transform: uppercase; }
 .contact-modal-close { position: absolute; top: 8px; right: 12px; border: 0; background: transparent; color: var(--primary-color); font-size: 1.8rem; cursor: pointer; }
-@media (max-width: 760px) {
-    .footer-section .section-content { align-items: flex-start; }
-    .footer-section .policy-text { display: flex; flex-wrap: wrap; gap: 8px; }
-}

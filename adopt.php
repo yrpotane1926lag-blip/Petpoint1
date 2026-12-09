@@ -352,7 +352,7 @@ $addressRequired = true;
     <title>PetPoint | Adopt</title>
     <link rel="stylesheet" href="adopt.css?v=<?= filemtime(__DIR__ . '/adopt.css') ?>">
     <link rel="stylesheet" href="page-actions.css?v=<?= filemtime(__DIR__ . '/page-actions.css') ?>">
-    <link rel="stylesheet" href="footer-credits.css?v=<?= filemtime(__DIR__ . '/footer-credits.css') ?>">
+    <link rel="stylesheet" href="site-footer.css?v=<?= filemtime(__DIR__ . '/site-footer.css') ?>">
     <link rel="stylesheet" href="navbar-profile.css?v=<?= filemtime(__DIR__ . '/navbar-profile.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
@@ -463,11 +463,7 @@ $addressRequired = true;
 
     </main>
 
-    <footer class="site-footer" id="contact">
-        <a class="footer-brand" href="index.php"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</a>
-        <div class="footer-contact-links"><a href="mailto:<?= e($contactEmail) ?>"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> <?= e($contactEmail) ?></a><a href="tel:<?= e($contactNumber) ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> <?= e($contactNumber) ?></a></div>
-        <?php require __DIR__ . '/footer-credits.php'; ?>
-    </footer>
+    <?php require __DIR__ . '/site-footer.php'; ?>
 
     <div class="modal" id="adoptModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="adoptionApplicationTitle" aria-describedby="adoptPetName">
         <div class="modal-panel application-modal-panel">
