@@ -289,15 +289,19 @@ function petVaccinationLabel($vaccinated): string
 
 function importPetPhotoListings(mysqli $conn): void
 {
-    $conn->query("
+    if (!$conn->query("
         CREATE TABLE IF NOT EXISTS petpoint_data_migrations (
             migration_name VARCHAR(100) PRIMARY KEY
         ) ENGINE=InnoDB
-    ");
+    ")) {
+        throw new RuntimeException('Could not initialize PetPoint data migrations: ' . $conn->error);
+    }
     $migration = '2026-12-09-pet-photo-listings';
     $check = $conn->prepare("SELECT 1 FROM petpoint_data_migrations WHERE migration_name = ?");
     $check->bind_param('s', $migration);
-    $check->execute();
+    if (!$check->execute()) {
+        throw new RuntimeException('Could not check the pet listing import: ' . $check->error);
+    }
     if ($check->get_result()->num_rows > 0) {
         return;
     }
@@ -312,12 +316,16 @@ function importPetPhotoListings(mysqli $conn): void
         ['Thorman', 'Dog', 'thorman.jpg', 'A black-and-tan dog with a pale chest and ears that stick out to the sides.'],
     ];
 
-    $conn->begin_transaction();
+    if (!$conn->begin_transaction()) {
+        throw new RuntimeException('Could not start the pet listing import: ' . $conn->error);
+    }
     try {
         // Claim the migration in the same transaction as the inserts.
         $claim = $conn->prepare("INSERT IGNORE INTO petpoint_data_migrations (migration_name) VALUES (?)");
         $claim->bind_param('s', $migration);
-        $claim->execute();
+        if (!$claim->execute()) {
+            throw new RuntimeException('Could not claim the pet listing import: ' . $claim->error);
+        }
         if ($claim->affected_rows === 1) {
             $insert = $conn->prepare("
                 INSERT INTO pets
@@ -329,10 +337,14 @@ function importPetPhotoListings(mysqli $conn): void
             foreach ($pets as [$name, $type, $file, $description]) {
                 $image = 'img/pet-listings/' . $file;
                 $insert->bind_param('ssssss', $name, $type, $image, $description, $name, $type);
-                $insert->execute();
+                if (!$insert->execute()) {
+                    throw new RuntimeException('Could not import a pet listing: ' . $insert->error);
+                }
             }
         }
-        $conn->commit();
+        if (!$conn->commit()) {
+            throw new RuntimeException('Could not commit the pet listing import: ' . $conn->error);
+        }
     } catch (Throwable $exception) {
         $conn->rollback();
         throw $exception;
