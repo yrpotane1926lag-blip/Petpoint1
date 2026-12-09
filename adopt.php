@@ -9,8 +9,7 @@ if (!isset($_SESSION['email'])) {
     exit();
 }
 
-$contactEmail = "yrpotane1926lag@student.fatima.edu.ph";
-$contactNumber = "09123456789";
+require __DIR__ . '/support-contact.php';
 $userEmail = $_SESSION['email'];
 $_SESSION['adoption_submit_csrf'] ??= bin2hex(random_bytes(32));
 
@@ -347,31 +346,12 @@ unset($_SESSION['flash_message'], $_SESSION['application_submitted']);
     <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
 <body class="pet-browse-page">
-    <header>
-        <nav class="navbar section-content">
-            <a href="index.php" class="nav-logo"><h2 class="logo-text"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</h2></a>
-            <ul class="nav-menu">
-                <button id="menu-close-button" class="fas fa-times" type="button" aria-label="Close menu"></button>
-                <li class="nav-item"><a href="index.php#home" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Home</a></li>
-                <li class="nav-item"><a href="index.php#about" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>About</a></li>
-                <li class="nav-item"><a href="#pets" class="nav-link" aria-current="page"><span class="nav-paw" aria-hidden="true">🐾</span>Pets</a></li>
-                <li class="nav-item"><a href="profile.php" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>My Profile</a></li>
-                <li class="nav-item"><a href="terms.php" class="nav-link open-policy-modal"><span class="nav-paw" aria-hidden="true">🐾</span>Terms</a></li>
-                <li class="nav-item"><a href="#contact" class="nav-link open-contact-modal"><span class="nav-paw" aria-hidden="true">🐾</span>Contact Us</a></li>
-            </ul>
-            <div class="nav-auth">
-                <span class="user-name"><?= e($_SESSION['name'] ?? 'User') ?></span>
-                <a href="profile.php" class="navbar-profile" aria-label="My Profile" title="My Profile">
-                    <i class="uil uil-user-circle" aria-hidden="true"></i>
-                </a>
-                <a href="logout.php" class="login-btn"><span class="nav-paw" aria-hidden="true">🐾</span>Logout</a>
-                <?php if (($_SESSION['role'] ?? '') === 'ADMIN'): ?>
-                    <a href="admin.php" class="admin-shortcut" title="Admin Dashboard"><i class="uil uil-setting"></i></a>
-                <?php endif; ?>
-            </div>
-            <button id="menu-open-button" class="fas fa-bars" type="button" aria-label="Open menu"></button>
-        </nav>
-    </header>
+    <?php
+    $navPage = 'pets';
+    $navUserName = $_SESSION['name'] ?? 'User';
+    $navIsAdmin = strtoupper($_SESSION['role'] ?? '') === 'ADMIN';
+    require __DIR__ . '/user-navbar.php';
+    ?>
 
     <main class="adoption-section" data-live-page>
         <section class="pets-banner" id="pets" aria-labelledby="pets-heading">
@@ -557,27 +537,6 @@ unset($_SESSION['flash_message'], $_SESSION['application_submitted']);
         </div>
     </div>
 
-    <div class="modal" id="policyModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="policyModalTitle">
-        <div class="modal-panel policy-modal-panel">
-            <button class="modal-close" type="button" data-close-modal>&times;</button>
-            <p class="policy-modal-kicker">PetPoint policy</p>
-            <h2 id="policyModalTitle">Terms and Privacy Policy</h2>
-            <h3>Responsible Adoption</h3><p>Applicants must provide truthful information and commit to safe shelter, food, veterinary care, exercise, and responsible lifelong care. Pets must not be abandoned, harmed, or resold.</p>
-            <h3>Information We Collect</h3><p>PetPoint collects account, contact, and adoption application information only when needed for adoption management. Adoption applications include an ID document for identity verification by authorized administrators.</p>
-            <h3>How We Use Information</h3><p>Information is used to process applications, contact applicants, manage pet records, and provide account features. Only authorized administrators can review adoption records.</p>
-            <h3>Recommendations</h3><p>PetPoint may use pet views, favorites, and applications to suggest similar available pets. Recommendations never automatically approve or reject an adoption application.</p>
-            <h3>Data Protection</h3><p>Passwords are securely hashed. The system uses role-based access and prepared database queries to help protect records.</p>
-            <h3>Consent</h3><p>By submitting an application, you confirm that your information is accurate and you agree to these terms and privacy conditions.</p>
-        </div>
-    </div>
-    <div class="modal contact-modal" id="contactModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
-        <div class="modal-panel contact-modal-panel">
-            <button class="modal-close" type="button" data-close-modal aria-label="Close contact details">&times;</button>
-            <p class="policy-modal-kicker">PetPoint support</p>
-            <h2 id="contactModalTitle">Contact Us</h2>
-            <a href="mailto:<?= e($contactEmail) ?>"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> <?= e($contactEmail) ?></a>
-            <a href="tel:<?= e($contactNumber) ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> <?= e($contactNumber) ?></a>
-        </div>
-    </div>
+    <?php require __DIR__ . '/user-navbar-dialogs.php'; ?>
 </body>
 </html>

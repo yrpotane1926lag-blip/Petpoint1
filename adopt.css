@@ -1369,7 +1369,7 @@ header .navbar {
 }
 
 @media (max-width: 380px) {
-    .pet-browse-page .navbar .logo-text { font-size: 1.25rem; }
-    .pet-browse-page .nav-auth { gap: 6px; }
-    .pet-browse-page .nav-auth .login-btn { padding-inline: 8px; font-size: 0.85rem; }
+    .user-navbar .navbar .logo-text { font-size: 1.25rem; }
+    .user-navbar .nav-auth { gap: 6px; }
+    .user-navbar .nav-auth .login-btn { padding-inline: 8px; font-size: 0.85rem; }
 }

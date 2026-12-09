@@ -185,6 +185,7 @@ $profileName = $user['name'] ?? ($_SESSION['name'] ?? 'User');
 $hasProfilePhoto = !empty($user['has_profile_photo']);
 $profileEmail = $user['email'] ?? ($_SESSION['email'] ?? '');
 $profileRole = strtoupper($user['role'] ?? ($_SESSION['role'] ?? 'USER'));
+require __DIR__ . '/support-contact.php';
 $profilePhone = $user['phone'] ?? '';
 $normalizedProfilePhone = normalizePhilippineMobile($profilePhone);
 $profilePhoneDigits = $normalizedProfilePhone !== null ? substr($normalizedProfilePhone, 3) : $profilePhone;
@@ -233,14 +234,21 @@ if ($tab === 'favorites') {
     <title>PetPoint | My Profile</title>
     <link rel="stylesheet" href="adopt.css?v=<?= filemtime(__DIR__ . '/adopt.css') ?>">
     <link rel="stylesheet" href="profile.css?v=<?= filemtime(__DIR__ . '/profile.css') ?>">
+    <link rel="stylesheet" href="navbar-profile.css?v=<?= filemtime(__DIR__ . '/navbar-profile.css') ?>">
     <link rel="stylesheet" href="page-actions.css?v=<?= filemtime(__DIR__ . '/page-actions.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
     <script src="adopt.js?v=<?= filemtime(__DIR__ . '/adopt.js') ?>" defer></script>
     <script src="page-actions.js?v=<?= filemtime(__DIR__ . '/page-actions.js') ?>" defer></script>
+    <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
 <body>
-<header><nav class="navbar section-content"><a href="index.php" class="nav-logo"><h2 class="logo-text"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</h2></a><ul class="nav-menu"><button id="menu-close-button" class="fas fa-times"></button><li class="nav-item"><a href="index.php#home" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Home</a></li><li class="nav-item"><a href="adopt.php#pets" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Pets</a></li><li class="nav-item"><a href="adopt.php#contact" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Contact Us</a></li><?php if ($profileRole === 'ADMIN'): ?><li class="nav-item"><a href="admin.php" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Admin</a></li><?php endif; ?></ul><div class="nav-auth"><span class="user-name"><?= e($profileName) ?></span><a href="profile.php" class="profile-shortcut" title="My Profile"><i class="uil uil-user-circle"></i></a><a href="logout.php" class="login-btn"><span class="nav-paw" aria-hidden="true">🐾</span>Logout</a></div><button id="menu-open-button" class="fas fa-bars"></button></nav></header>
+<?php
+$navPage = 'profile';
+$navUserName = $profileName;
+$navIsAdmin = $profileRole === 'ADMIN';
+require __DIR__ . '/user-navbar.php';
+?>
 
 <main class="profile-page profile-workspace" data-live-page>
     <section class="profile-hero">
@@ -376,7 +384,7 @@ if ($tab === 'favorites') {
                 </div>
                 <div class="profile-photo-fields">
                     <h3 id="profile-picture-heading">Profile Picture</h3>
-                    <form method="post" action="profile.php?tab=settings&amp;profile_photo=1" enctype="multipart/form-data" class="profile-form">
+                    <form method="post" action="profile.php?tab=settings&amp;profile_photo=1" enctype="multipart/form-data" class="profile-form" id="profile-picture-form">
                         <input type="hidden" name="profile_photo_token" value="<?= e($_SESSION['profile_photo_token']) ?>">
                         <label for="profilePhoto" class="profile-visually-hidden">Choose a profile picture</label>
                         <input id="profilePhoto" type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" aria-describedby="profilePhotoHint" required>
@@ -417,5 +425,6 @@ if ($tab === 'favorites') {
         </section>
     <?php endif; ?>
 </main>
+<?php require __DIR__ . '/user-navbar-dialogs.php'; ?>
 </body>
 </html>
