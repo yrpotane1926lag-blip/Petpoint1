@@ -15,6 +15,7 @@
     --secondary-color: #f3961c;
     --light-pink-color: #faf4f5;
     --medium-gray-color: #ccc;
+    --page-background: linear-gradient(180deg, var(--secondary-color) 0, #fff4df 340px, var(--light-pink-color) 100%);
 
     /*font size*/
     --font-size-s: 0.9rem;
@@ -217,7 +218,7 @@ header .navbar {
 .profile-page {
     min-height: 100vh;
     padding: 118px 22px 60px;
-    background: linear-gradient(180deg, var(--secondary-color) 0, #fff4df 340px, #faf4f5 100%);
+    background: var(--page-background);
 }
 
 .profile-page::before {
@@ -1261,6 +1262,7 @@ header .navbar {
     .details-adopt-button { flex-basis: auto; width: 100%; min-height: 46px; }
 }
 
+.pet-browse-page { background: var(--page-background); }
 .pet-browse-page > header { position: sticky; top: 0; }
 .pet-browse-page .adoption-section { padding-top: 0; }
 #pet-search { scroll-margin-top: 90px; }
@@ -1271,7 +1273,6 @@ header .navbar {
     align-items: center;
     min-height: 218px;
     overflow: hidden;
-    background: var(--secondary-color);
     color: var(--primary-color);
 }
 
@@ -1300,7 +1301,6 @@ header .navbar {
 .pets-banner p { margin-top: 8px; }
 
 .pet-search-band {
-    background: #fff;
     border-bottom: 1px solid #e6dad4;
     padding: 16px max(14px, calc((100% - 1152px) / 2)) 12px;
 }
@@ -1313,8 +1313,11 @@ header .navbar {
     margin: 0;
     padding: 0;
     border-radius: 0;
+    background: transparent;
     box-shadow: none;
 }
+
+.pet-search-band .pet-browse-filters :is(input, select) { background: #fff; }
 
 .pet-search-band .pet-filter-main {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
