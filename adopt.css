@@ -835,7 +835,7 @@ header .navbar {
 .application-fields small { color: #5f5555; font-weight: 400; }
 .required-mark { color: #b4232a; font-weight: 700; }
 .adoption-choice { display: grid; align-content: start; gap: 8px; min-width: 0; }
-.modal label.adoption-other[hidden] { display: none; }
+.modal label:is(.adoption-other, .landlord-permission)[hidden] { display: none; }
 
 .address-fields {
     display: grid;

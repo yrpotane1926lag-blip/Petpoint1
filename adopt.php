@@ -112,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hasPets = $_POST['has_pets'] ?? '';
         $applicantAge = (int) ($_POST['applicant_age'] ?? 0);
         $housingStatus = adoptionQuestionAnswer($_POST, 'housing_status');
-        $landlordPermission = $_POST['landlord_permission'] ?? '';
+        $landlordPermission = $housingStatus === 'Rent' ? ($_POST['landlord_permission'] ?? '') : 'Not Applicable';
         $householdDetails = adoptionQuestionAnswer($_POST, 'household_details');
         $petExperience = adoptionQuestionAnswer($_POST, 'pet_experience');
         $carePlan = adoptionQuestionAnswer($_POST, 'care_plan');
@@ -122,7 +122,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($userName === '' || $applicantAge < 18 || $applicantAge > 120
             || in_array(null, [$reason, $homeType, $housingStatus, $householdDetails, $petExperience, $carePlan], true)
             || !in_array($hasPets, ['Yes', 'No'], true)
-            || !in_array($landlordPermission, ['Yes', 'No', 'Not Applicable'], true)
             || !$termsAccepted || !$privacyConsent) {
             $_SESSION['flash_message'] = 'Complete all required questions, add details for any Other answers, and accept both agreements.';
             header("Location: adopt.php#pets");
@@ -131,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($housingStatus === 'Rent' && $landlordPermission !== 'Yes') {
             $_SESSION['flash_message'] = 'Rental applicants need landlord permission before submitting an adoption application.';
-            header("Location: adopt.php#pets");
+            header('Location: ' . petBrowseUrl($browseQuery));
             exit();
         }
 
@@ -493,7 +492,7 @@ $addressRequired = true;
                     <legend>Home and household</legend>
                     <div class="application-fields">
                         <?php foreach (['home_type', 'housing_status'] as $question) require __DIR__ . '/adoption-choice.php'; ?>
-                        <label><span>Do you have landlord permission? <span class="required-mark" aria-hidden="true">*</span></span><select name="landlord_permission" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option><option value="Not Applicable">Not applicable</option></select></label>
+                        <label class="landlord-permission" hidden><span>Do you have landlord permission? <span class="required-mark" aria-hidden="true">*</span></span><select name="landlord_permission" disabled><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option></select></label>
                         <label><span>Do you have other pets? <span class="required-mark" aria-hidden="true">*</span></span><select name="has_pets" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option></select></label>
                         <?php $question = 'household_details'; require __DIR__ . '/adoption-choice.php'; ?>
                     </div>

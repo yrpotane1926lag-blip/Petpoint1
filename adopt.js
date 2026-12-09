@@ -30,10 +30,22 @@ function syncOtherAnswer(select) {
     input.required = show;
 }
 
+function syncLandlordPermission() {
+    const permission = adoptModal?.querySelector("[name=landlord_permission]");
+    if (!permission) return;
+    const renting = adoptModal.querySelector("[name=housing_status]").value === "Rent";
+    permission.closest("label").hidden = !renting;
+    permission.disabled = !renting;
+    permission.required = renting;
+    if (!renting) permission.value = "";
+}
+
 adoptModal?.querySelectorAll("[data-adoption-choice]").forEach((select) => {
     select.addEventListener("change", () => syncOtherAnswer(select));
     syncOtherAnswer(select);
 });
+adoptModal?.querySelector("[name=housing_status]")?.addEventListener("change", syncLandlordPermission);
+syncLandlordPermission();
 
 document.addEventListener("click", (event) => {
     const button = event.target.closest(".profile-password-toggle");
@@ -150,6 +162,7 @@ document.addEventListener("petpoint:updated", (event) => {
     if (feedback?.hasAttribute("data-application-submitted")) {
         form.reset();
         form.querySelectorAll("[data-adoption-choice]").forEach(syncOtherAnswer);
+        syncLandlordPermission();
         closeModal(adoptModal);
         feedback.scrollIntoView({ block: "nearest" });
     } else if (feedback) {
