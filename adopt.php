@@ -331,7 +331,7 @@ unset($_SESSION['flash_message']);
 <body>
     <header>
         <nav class="navbar section-content">
-            <a href="index.php" class="nav-logo"><h2 class="logo-text">PetPoint</h2></a>
+            <a href="index.php" class="nav-logo"><h2 class="logo-text"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</h2></a>
             <ul class="nav-menu">
                 <button id="menu-close-button" class="fas fa-times"></button>
                 <li class="nav-item"><a href="index.php#home" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Home</a></li>
@@ -449,7 +449,7 @@ unset($_SESSION['flash_message']);
     </main>
 
     <footer class="site-footer" id="contact">
-        <a class="footer-brand" href="index.php">PetPoint</a>
+        <a class="footer-brand" href="index.php"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</a>
         <div class="footer-contact-links"><a href="mailto:<?= e($contactEmail) ?>"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> <?= e($contactEmail) ?></a><a href="tel:<?= e($contactNumber) ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> <?= e($contactNumber) ?></a></div>
         <span>© 2026 PetPoint</span>
     </footer>

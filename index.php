@@ -57,7 +57,7 @@ function isActiveForm($formName, $activeForm) {
     <header>
         <nav class="navbar section-content">
             <a href="#" class="nav-logo">
-                <h2 class="logo-text">🐾PetPoint </h2>
+                <h2 class="logo-text"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</h2>
             </a>
             <ul class="nav-menu">
                 <button id="menu-close-button" class="fas fa-times"></button>
@@ -94,7 +94,7 @@ function isActiveForm($formName, $activeForm) {
         <span class="close-btn material-symbols-rounded">close</span>
         <div class="form-box login">
             <div class="form-details">
-                <h2>Welcome to PetPoint🐾</h2>
+                <h2>Welcome to <span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</h2>
                 <p>Sign in to manage your adoptions and find a new best friend.
                 </p>
             </div>
@@ -276,7 +276,7 @@ function isActiveForm($formName, $activeForm) {
          <footer class="footer-section" id="contact">
             <div class="section-content">
                 <div class="footer-contact">
-                    <strong>PetPoint</strong>
+                    <strong><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</strong>
                     <a href="mailto:yrpotane1926lag@student.fatima.edu.ph"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> yrpotane1926lag@student.fatima.edu.ph</a>
                     <a href="tel:09123456789"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> 09123456789</a>
                 </div>

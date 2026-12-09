@@ -533,7 +533,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
 <body>
 <div class="admin-wrapper">
     <nav class="sidebar">
-        <div class="sidebar-logo">PetPoint Admin</div>
+        <div class="sidebar-logo"><span><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint Admin</span></div>
         <ul>
             <li><a href="#dashboard" class="active"><span class="nav-paw" aria-hidden="true">🐾</span>Dashboard</a></li>
             <li><a href="#analysis"><span class="nav-paw" aria-hidden="true">🐾</span>Data Analytics</a></li>

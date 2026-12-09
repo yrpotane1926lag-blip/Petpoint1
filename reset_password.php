@@ -54,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="reset-page">
     <main class="reset-panel">
+        <p><strong><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</strong></p>
         <h1>Reset your password</h1>
         <?php if ($message): ?><p class="reset-message <?= $success ? 'success' : '' ?>"><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
         <?php if (!$success && $_SERVER['REQUEST_METHOD'] === 'GET' && $message === ''): ?>

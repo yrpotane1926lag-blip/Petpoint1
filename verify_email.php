@@ -121,6 +121,7 @@ if ($email === '') {
 </head>
 <body class="reset-page">
     <main class="reset-panel">
+        <p><strong><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</strong></p>
         <h1>Confirm your email</h1>
         <?php if ($email !== ''): ?><p>Enter the six-digit code sent to <strong><?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?></strong>.</p><?php endif; ?>
         <?php if ($notice !== ''): ?><p class="reset-message <?= htmlspecialchars($noticeType, ENT_QUOTES, 'UTF-8') ?>" role="status"><?= htmlspecialchars($notice, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
