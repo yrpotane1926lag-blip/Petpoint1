@@ -61,6 +61,8 @@ $listQuery = [
     'request_page' => filter_var($_GET['request_page'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1,
     'user_q' => is_string($_GET['user_q'] ?? null) ? trim($_GET['user_q']) : '',
     'user_page' => filter_var($_GET['user_page'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1,
+    'pet_q' => is_string($_GET['pet_q'] ?? null) ? trim($_GET['pet_q']) : '',
+    'pet_page' => filter_var($_GET['pet_page'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1,
 ];
 
 function logAdminActivity(mysqli $conn, string $action, string $details = ''): void
@@ -384,8 +386,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    header('Location: ' . (isset($_POST['update_user']) || isset($_POST['delete_user'])
-        ? adminListUrl($listQuery, 'users') : 'admin.php'));
+    $returnSection = isset($_POST['update_user']) || isset($_POST['delete_user']) ? 'users' : 'pets';
+    header('Location: ' . adminListUrl($listQuery, $returnSection));
     exit();
 }
 
@@ -400,7 +402,20 @@ if (isset($_GET['edit_pet'])) {
     $editPet = $stmt->get_result()->fetch_assoc();
 }
 
-$pets = $conn->query("SELECT * FROM pets ORDER BY created_at DESC");
+$pageSize = ADMIN_PAGE_SIZE;
+$petWhere = '';
+$petParams = [];
+if ($listQuery['pet_q'] !== '') {
+    $term = adminSearchTerm($listQuery['pet_q']);
+    $petWhere = " WHERE (name LIKE ? ESCAPE '!' OR type LIKE ? ESCAPE '!' OR breed LIKE ? ESCAPE '!')";
+    $petParams = [$term, $term, $term];
+}
+$petTotal = (int) adminListResult($conn, "SELECT COUNT(*) FROM pets{$petWhere}", $petParams)->fetch_row()[0];
+$petPage = min($listQuery['pet_page'], adminPageCount($petTotal));
+$listQuery['pet_page'] = $petPage;
+$petOffset = ($petPage - 1) * $pageSize;
+$pets = adminListResult($conn, "SELECT * FROM pets{$petWhere}
+    ORDER BY created_at DESC, id DESC LIMIT {$pageSize} OFFSET {$petOffset}", $petParams);
 $requestTabs = ['queue' => 'Queues & Waitlists', 'Approved' => 'Approved', 'Completed' => 'Completed', 'Rejected' => 'Rejected'];
 $requestTab = array_key_exists($listQuery['request_tab'], $requestTabs) ? $listQuery['request_tab'] : 'queue';
 $listQuery['request_tab'] = $requestTab;
@@ -419,7 +434,6 @@ $requestTotal = (int) adminListResult($conn, "SELECT {$countExpression} FROM ado
 $requestPage = min($listQuery['request_page'], adminPageCount($requestTotal));
 $listQuery['request_page'] = $requestPage;
 $requestOffset = ($requestPage - 1) * ADMIN_PAGE_SIZE;
-$pageSize = ADMIN_PAGE_SIZE;
 $applicationSelect = "SELECT aa.*, p.name AS pet_name, p.type, p.breed, p.status AS pet_status,
     EXISTS (SELECT 1 FROM adoption_id_proofs proof WHERE proof.application_id = aa.id) AS has_id_proof,
     (SELECT COUNT(*)
@@ -552,7 +566,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
 
         <section class="form-container" id="pet-form">
             <h2><?= $editPet ? 'Edit Pet' : 'Add New Pet' ?></h2>
-            <form method="post" class="pet-form" enctype="multipart/form-data">
+            <form method="post" class="pet-form" enctype="multipart/form-data" action="<?= e(adminListUrl($listQuery, 'pets')) ?>">
                 <input type="hidden" name="pet_id" value="<?= (int) ($editPet['id'] ?? 0) ?>">
                 <fieldset class="pet-form-section">
                     <legend>Pet profile</legend>
@@ -600,12 +614,31 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                 </fieldset>
                 <div class="form-actions">
                     <button class="btn-add" type="submit" name="save_pet"><?= $editPet ? 'Update Pet' : 'Add Pet' ?></button>
-                    <?php if ($editPet): ?><a class="btn-cancel" href="admin.php#pet-form">Cancel</a><?php endif; ?>
+                    <?php if ($editPet): ?><a class="btn-cancel" href="<?= e(adminListUrl($listQuery, 'pets')) ?>">Cancel</a><?php endif; ?>
                 </div>
             </form>
         </section>
 
-        <section class="table-container" id="pets"><h2>Pet Listings</h2><div class="admin-table-scroll pet-listings" tabindex="0" role="region" aria-label="Pet listings"><table><thead><tr><th>Photo</th><th>Name</th><th>Type</th><th>Breed</th><th>Gender</th><th>Size</th><th>Status</th><th>Vaccinated</th><th>Actions</th></tr></thead><tbody><?php while ($pet = $pets->fetch_assoc()): ?><tr><td><img src="<?= e($pet['image_url']) ?>" class="img-thumb" alt="<?= e($pet['name']) ?>"></td><td><strong><?= e($pet['name']) ?></strong></td><td><?= e($pet['type']) ?></td><td><?= e($pet['breed']) ?></td><td><?= e($pet['gender']) ?></td><td><?= e($pet['size']) ?></td><td><span class="badge <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span></td><td><?= $pet['vaccinated'] ? 'Yes' : 'No' ?></td><td class="table-actions"><a class="btn-edit" href="admin.php?edit_pet=<?= (int) $pet['id'] ?>#pet-form">Edit</a><form method="post" onsubmit="return confirm('Delete this pet?');"><input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>"><button class="btn-delete" type="submit" name="delete_pet">Delete</button></form></td></tr><?php endwhile; ?></tbody></table></div></section>
+        <section class="table-container" id="pets">
+            <h2>Pet Listings</h2>
+            <form method="get" action="admin.php#pets" class="admin-list-search" role="search" aria-label="Search pet listings">
+                <?php foreach (array_diff_key($listQuery, ['pet_q' => true, 'pet_page' => true]) as $key => $value): ?>
+                    <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $value) ?>">
+                <?php endforeach; ?>
+                <label for="pet-search">Search pets</label>
+                <div class="list-search-controls">
+                    <input type="search" id="pet-search" name="pet_q" placeholder="Name, type, or breed" value="<?= e($listQuery['pet_q']) ?>">
+                    <button type="submit" class="btn-add">Search</button>
+                    <?php if ($listQuery['pet_q'] !== ''): ?><a href="<?= e(adminListUrl($listQuery, 'pets', ['pet_q' => '', 'pet_page' => 1])) ?>">Clear search</a><?php endif; ?>
+                </div>
+            </form>
+            <?php if ($pets->num_rows): ?>
+                <div class="admin-table-scroll pet-listings" tabindex="0" role="region" aria-label="Pet listings"><table><thead><tr><th>Photo</th><th>Name</th><th>Type</th><th>Breed</th><th>Gender</th><th>Size</th><th>Status</th><th>Vaccinated</th><th>Actions</th></tr></thead><tbody><?php while ($pet = $pets->fetch_assoc()): ?><tr><td><img src="<?= e($pet['image_url']) ?>" class="img-thumb" alt="<?= e($pet['name']) ?>"></td><td><strong><?= e($pet['name']) ?></strong></td><td><?= e($pet['type']) ?></td><td><?= e($pet['breed']) ?></td><td><?= e($pet['gender']) ?></td><td><?= e($pet['size']) ?></td><td><span class="badge <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span></td><td><?= $pet['vaccinated'] ? 'Yes' : 'No' ?></td><td class="table-actions"><a class="btn-edit" href="<?= e(adminListUrl($listQuery, 'pet-form', ['edit_pet' => (int) $pet['id']])) ?>">Edit</a><form method="post" action="<?= e(adminListUrl($listQuery, 'pets')) ?>" onsubmit="return confirm('Delete this pet?');"><input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>"><button class="btn-delete" type="submit" name="delete_pet">Delete</button></form></td></tr><?php endwhile; ?></tbody></table></div>
+            <?php else: ?>
+                <p class="application-group-empty"><?= $listQuery['pet_q'] === '' ? 'No pets have been added yet.' : 'No pets match your search.' ?></p>
+            <?php endif; ?>
+            <?php renderAdminPagination($listQuery, 'pets', 'pet_page', $petTotal, 'pets'); ?>
+        </section>
 
         <section class="table-container" id="requests">
             <div class="request-toolbar">
