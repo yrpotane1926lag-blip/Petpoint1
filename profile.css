@@ -27,12 +27,17 @@
 }
 
 .profile-workspace .profile-hero-main {
+    flex-direction: row;
+    align-items: center;
     min-width: 0;
     gap: 12px;
 }
 
-.profile-workspace .profile-email { overflow-wrap: anywhere; }
 .profile-workspace .profile-hero > a { flex-shrink: 0; }
+
+@media (max-width: 1120px) {
+    .profile-workspace .profile-hero { align-items: flex-start; }
+}
 
 .profile-view-nav,
 .profile-status-nav {

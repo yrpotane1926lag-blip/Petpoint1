@@ -156,7 +156,7 @@ if ($tab === 'favorites') {
     <section class="profile-hero">
         <div class="profile-hero-main">
             <div class="profile-avatar" aria-hidden="true"><i class="uil uil-user"></i></div>
-            <div><h1>My Profile</h1><p class="profile-email"><?= e($profileName) ?></p></div>
+            <h1><?= e($profileName) ?></h1>
         </div>
         <a class="profile-outline-action" href="adopt.php#pets">Browse Pets</a>
     </section>
