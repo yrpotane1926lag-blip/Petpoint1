@@ -196,6 +196,22 @@
 .profile-workspace .profile-flash-error { background: #ffebee; color: #a02121; border-color: #e4a3a8; }
 .profile-settings-grid input[readonly] { background: #efebea; }
 .profile-settings-grid .profile-account-meta { margin-top: 18px; overflow-wrap: anywhere; }
+.legacy-profile-address { overflow-wrap: anywhere; font-size: 0.875rem; }
+
+.profile-password-field { position: relative; min-width: 0; }
+.profile-password-field input { padding-inline-end: 52px; }
+.profile-password-toggle {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 2px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--primary-color);
+    cursor: pointer;
+}
 
 .profile-workspace .profile-form .profile-visually-hidden {
     position: absolute;

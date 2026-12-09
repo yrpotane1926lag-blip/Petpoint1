@@ -19,6 +19,18 @@ const detailsApplicationLink = document.querySelector("#detailsApplicationLink")
 const policyModal = document.querySelector("#policyModal");
 const contactModal = document.querySelector("#contactModal");
 
+document.addEventListener("click", (event) => {
+    const button = event.target.closest(".profile-password-toggle");
+    if (!button) return;
+    const input = document.getElementById(button.getAttribute("aria-controls"));
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.setAttribute("aria-label", `${show ? "Hide" : "Show"} ${button.dataset.passwordLabel}`);
+    button.firstElementChild.classList.toggle("fa-eye", !show);
+    button.firstElementChild.classList.toggle("fa-eye-slash", show);
+});
+
 function checkPetImages() {
     document.querySelectorAll(".pet-image img").forEach((image) => {
         if (!image.getAttribute("src") || (image.complete && image.naturalWidth === 0)) {

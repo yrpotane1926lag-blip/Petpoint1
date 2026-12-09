@@ -2,6 +2,7 @@
 session_start();
 require_once 'config.php';
 require_once __DIR__ . '/phone.php';
+require_once __DIR__ . '/philippine-address.php';
 
 if (!isset($_SESSION['email'])) {
     header("Location: index.php");
@@ -111,13 +112,14 @@ $applicationView = ($_GET['status'] ?? '') === 'past' ? 'past' : 'active';
 $selectedApplication = filter_var($_GET['application'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
 $flash = $_SESSION['flash_message'] ?? '';
-$flashError = $_SESSION['profile_photo_error'] ?? false;
-unset($_SESSION['flash_message'], $_SESSION['profile_photo_error']);
+$flashError = $_SESSION['profile_flash_error'] ?? false;
+$addressDraft = $_SESSION['profile_address_draft'] ?? null;
+unset($_SESSION['flash_message'], $_SESSION['profile_flash_error'], $_SESSION['profile_address_draft']);
 $_SESSION['profile_photo_token'] ??= bin2hex(random_bytes(32));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (($_GET['profile_photo'] ?? '') === '1') {
-        [$_SESSION['flash_message'], $_SESSION['profile_photo_error']] = updateProfilePhoto(
+        [$_SESSION['flash_message'], $_SESSION['profile_flash_error']] = updateProfilePhoto(
             $conn, $sessionEmail, isset($_POST['remove_profile_photo'])
         );
         header('Location: profile.php?tab=settings', true, 303);
@@ -132,10 +134,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: profile.php?tab=settings');
             exit();
         }
-        $address = trim($_POST['address']);
+        $parts = readPhilippineAddress($_POST['address'] ?? null, false);
+        if ($parts === null) {
+            $_SESSION['profile_address_draft'] = philippineAddressValues($_POST['address'] ?? null);
+            $_SESSION['profile_flash_error'] = true;
+            $_SESSION['flash_message'] = 'Enter your street address, barangay, city or municipality, and province or Metro Manila. Check the ZIP code if you entered one.';
+            header('Location: profile.php?tab=settings');
+            exit();
+        }
+        $address = $parts ? formatPhilippineAddress($parts) : null;
+        $addressPartsJson = $parts ? json_encode($parts, JSON_THROW_ON_ERROR) : null;
         $email = $_SESSION['email'];
-        $stmt = $conn->prepare("UPDATE users SET name = ?, phone = ?, address = ? WHERE email = ?");
-        $stmt->bind_param("ssss", $name, $phone, $address, $email);
+        $stmt = $conn->prepare("UPDATE users SET name = ?, phone = ?, address = COALESCE(?, address), address_parts = COALESCE(?, address_parts) WHERE email = ?");
+        $stmt->bind_param("sssss", $name, $phone, $address, $addressPartsJson, $email);
         $stmt->execute();
         $_SESSION['name'] = $name;
         $_SESSION['flash_message'] = 'Profile updated successfully.';
@@ -176,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$userStmt = $conn->prepare("SELECT name, email, role, phone, address, created_at, profile_photo IS NOT NULL AS has_profile_photo FROM users WHERE email = ? LIMIT 1");
+$userStmt = $conn->prepare("SELECT name, email, role, phone, address, address_parts, created_at, profile_photo IS NOT NULL AS has_profile_photo FROM users WHERE email = ? LIMIT 1");
 $userStmt->bind_param("s", $_SESSION['email']);
 $userStmt->execute();
 $user = $userStmt->get_result()->fetch_assoc();
@@ -190,6 +201,9 @@ $profilePhone = $user['phone'] ?? '';
 $normalizedProfilePhone = normalizePhilippineMobile($profilePhone);
 $profilePhoneDigits = $normalizedProfilePhone !== null ? substr($normalizedProfilePhone, 3) : $profilePhone;
 $profileAddress = $user['address'] ?? '';
+$savedAddressParts = json_decode($user['address_parts'] ?? '', true);
+$addressFields = philippineAddressValues($addressDraft ?? $savedAddressParts);
+$addressRequired = false;
 $createdAt = $user['created_at'] ?? 'Not available';
 
 $applicationsByView = ['active' => [], 'past' => []];
@@ -405,15 +419,26 @@ require __DIR__ . '/user-navbar.php';
                         <label>Name<input type="text" name="name" value="<?= e($profileName) ?>" autocomplete="name" required></label>
                         <label>Email address<input type="email" value="<?= e($profileEmail) ?>" readonly></label>
                         <label>Philippine mobile number<span class="phone-field"><span class="phone-prefix">+63</span><input type="tel" name="phone" inputmode="numeric" autocomplete="tel-national" pattern="9[0-9]{9}" maxlength="10" placeholder="9123456789" title="Enter 10 digits starting with 9" value="<?= e($profilePhoneDigits) ?>"></span></label>
-                        <label>Address<textarea name="address" autocomplete="street-address"><?= e($profileAddress) ?></textarea></label>
+                        <?php if ($profileAddress !== '' && !$savedAddressParts): ?>
+                            <p class="legacy-profile-address"><strong>Previously saved address:</strong> <?= e($profileAddress) ?></p>
+                        <?php endif; ?>
+                        <?php require __DIR__ . '/address-fields.php'; ?>
                         <button class="submit-btn" type="submit" name="update_profile">Save Profile</button>
                     </form>
                 </section>
                 <section>
                     <h3>Change Password</h3>
                     <form method="post" action="profile.php?tab=settings" class="profile-form">
-                        <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
-                        <label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="6" required></label>
+                        <label for="profileCurrentPassword">Current password</label>
+                        <div class="profile-password-field">
+                            <input id="profileCurrentPassword" type="password" name="current_password" autocomplete="current-password" required>
+                            <button type="button" class="profile-password-toggle" aria-controls="profileCurrentPassword" aria-label="Show current password" data-password-label="current password"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                        </div>
+                        <label for="profileNewPassword">New password</label>
+                        <div class="profile-password-field">
+                            <input id="profileNewPassword" type="password" name="new_password" autocomplete="new-password" minlength="6" required>
+                            <button type="button" class="profile-password-toggle" aria-controls="profileNewPassword" aria-label="Show new password" data-password-label="new password"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                        </div>
                         <button class="submit-btn" type="submit" name="update_password">Update Password</button>
                     </form>
                     <dl class="profile-details-list profile-account-meta">

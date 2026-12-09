@@ -3,6 +3,7 @@ session_start();
 require_once 'config.php';
 require_once 'mailer.php';
 require_once __DIR__ . '/phone.php';
+require_once __DIR__ . '/philippine-address.php';
 
 if (!isset($_SESSION['email'])) {
     header("Location: index.php");
@@ -98,7 +99,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: adopt.php#pets');
             exit();
         }
-        $address = trim($_POST['address']);
+        $addressParts = readPhilippineAddress($_POST['address'] ?? null, true);
+        if ($addressParts === null) {
+            $_SESSION['flash_message'] = 'Enter your street address, barangay, city or municipality, and province or Metro Manila. Check the ZIP code if you entered one.';
+            header('Location: ' . petBrowseUrl($browseQuery));
+            exit();
+        }
+        $address = formatPhilippineAddress($addressParts);
         $reason = trim($_POST['reason']);
         $homeType = trim($_POST['home_type']);
         $hasPets = trim($_POST['has_pets']);
@@ -328,6 +335,10 @@ if ($showRecommendations && ($typePreferences || $breedPreferences || $sizePrefe
 $flash = $_SESSION['flash_message'] ?? '';
 $applicationSubmitted = !empty($_SESSION['application_submitted']);
 unset($_SESSION['flash_message'], $_SESSION['application_submitted']);
+$addressStmt = $conn->prepare('SELECT address_parts FROM users WHERE email = ? LIMIT 1');
+$addressStmt->execute([$userEmail]);
+$addressFields = philippineAddressValues(json_decode((string) $addressStmt->get_result()->fetch_column(), true));
+$addressRequired = true;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -469,7 +480,7 @@ unset($_SESSION['flash_message'], $_SESSION['application_submitted']);
                         <label class="application-wide">Full name<input type="text" name="user_name" autocomplete="name" value="<?= e($_SESSION['name'] ?? '') ?>" required></label>
                         <label>Philippine mobile number<span class="phone-field"><span class="phone-prefix">+63</span><input type="tel" name="phone" inputmode="numeric" autocomplete="off" pattern="9[0-9]{9}" maxlength="10" placeholder="9123456789" title="Enter 10 digits starting with 9" required></span></label>
                         <label>Age<input type="number" name="applicant_age" min="18" max="120" required></label>
-                        <label class="application-wide">Address<textarea name="address" autocomplete="street-address" required></textarea></label>
+                        <?php require __DIR__ . '/address-fields.php'; ?>
                     </div>
                 </fieldset>
 

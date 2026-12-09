@@ -833,6 +833,28 @@ header .navbar {
 .application-fields :is(input, select, textarea) { min-width: 0; }
 .application-wide { grid-column: 1 / -1; }
 .application-fields small { color: #5f5555; font-weight: 400; }
+
+.address-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-column: 1 / -1;
+    gap: 12px;
+    min-width: 0;
+    border: 0;
+}
+
+.address-fields > legend {
+    margin-bottom: 10px;
+    color: var(--primary-color);
+    font-weight: 700;
+}
+
+.address-fields > label { min-width: 0; }
+.address-fields > label:first-of-type { grid-column: 1 / -1; }
+
+@media (max-width: 560px) {
+    .address-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .application-submit { display: flex; justify-content: flex-end; }
 .application-submit .submit-btn { min-height: 44px; }
 

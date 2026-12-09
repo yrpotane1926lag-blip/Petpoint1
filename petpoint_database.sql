@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     role VARCHAR(20) NOT NULL DEFAULT 'USER',
     phone VARCHAR(30) NULL,
     address TEXT NULL,
+    address_parts TEXT NULL,
     email_verified TINYINT(1) NOT NULL DEFAULT 1,
     profile_photo MEDIUMBLOB NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
