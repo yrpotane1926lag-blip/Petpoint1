@@ -19,6 +19,28 @@ function e(string $value): string
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
 
+function petBrowseUrl(array $query, array $overrides = []): string
+{
+    return 'adopt.php?' . http_build_query(array_replace($query, $overrides)) . '#pets';
+}
+
+function petSearchTerm(string $query): string
+{
+    return '%' . strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+}
+
+$browseQuery = [];
+foreach (['search', 'type', 'breed', 'size', 'gender', 'vaccinated'] as $key) {
+    $browseQuery[$key] = is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
+}
+$requestedTab = $_GET['tab'] ?? match ($_GET['status'] ?? '') {
+    'Reserved' => 'reserved',
+    'Adopted' => 'adopted',
+    default => 'accepting',
+};
+$browseQuery['tab'] = in_array($requestedTab, ['accepting', 'reserved', 'adopted'], true) ? $requestedTab : 'accepting';
+$browseQuery['page'] = filter_var($_GET['page'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['track_interaction'])) {
         $petId = (int) ($_POST['pet_id'] ?? 0);
@@ -59,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash_message'] = 'Pet added to favorites.';
         }
 
-        header("Location: adopt.php#pets");
+        header('Location: ' . petBrowseUrl($browseQuery));
         exit();
     }
 
@@ -202,58 +224,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$type = $_GET['type'] ?? '';
-$breed = trim($_GET['breed'] ?? '');
-$size = $_GET['size'] ?? '';
-$gender = $_GET['gender'] ?? '';
-$vaccinated = $_GET['vaccinated'] ?? '';
-$status = $_GET['status'] ?? '';
-$search = trim($_GET['search'] ?? '');
+$type = $browseQuery['type'];
+$breed = $browseQuery['breed'];
+$size = $browseQuery['size'];
+$gender = $browseQuery['gender'];
+$vaccinated = $browseQuery['vaccinated'];
+$search = $browseQuery['search'];
+$tab = $browseQuery['tab'];
+$petTabs = ['accepting' => 'Accepting Applications', 'reserved' => 'Reserved', 'adopted' => 'Already Adopted'];
 
-$where = [];
+$where = [match ($tab) {
+    'reserved' => "status = 'Reserved'",
+    'adopted' => "status = 'Adopted'",
+    default => "status IN ('Available', 'Pending')",
+}];
 $params = [];
-$paramTypes = '';
 
-if ($type !== '') { $where[] = "type = ?"; $params[] = $type; $paramTypes .= 's'; }
-if ($breed !== '') { $where[] = "breed LIKE ?"; $params[] = "%{$breed}%"; $paramTypes .= 's'; }
-if ($size !== '') { $where[] = "size = ?"; $params[] = $size; $paramTypes .= 's'; }
-if ($gender !== '') { $where[] = "gender = ?"; $params[] = $gender; $paramTypes .= 's'; }
-if ($status !== '') { $where[] = "status = ?"; $params[] = $status; $paramTypes .= 's'; }
-if ($vaccinated !== '') { $where[] = "vaccinated = ?"; $params[] = (int) $vaccinated; $paramTypes .= 'i'; }
+if ($type !== '') { $where[] = "type = ?"; $params[] = $type; }
+if ($breed !== '') { $where[] = "breed LIKE ? ESCAPE '!'"; $params[] = petSearchTerm($breed); }
+if ($size !== '') { $where[] = "size = ?"; $params[] = $size; }
+if ($gender !== '') { $where[] = "gender = ?"; $params[] = $gender; }
+if (in_array($vaccinated, ['0', '1'], true)) { $where[] = "vaccinated = ?"; $params[] = $vaccinated; }
 if ($search !== '') {
-    $where[] = "(name LIKE ? OR breed LIKE ? OR type LIKE ?)";
-    $params[] = "%{$search}%";
-    $params[] = "%{$search}%";
-    $params[] = "%{$search}%";
-    $paramTypes .= 'sss';
+    $where[] = "(name LIKE ? ESCAPE '!' OR breed LIKE ? ESCAPE '!' OR type LIKE ? ESCAPE '!')";
+    $term = petSearchTerm($search);
+    array_push($params, $term, $term, $term);
 }
 
-$sql = "SELECT * FROM pets";
-if ($where) { $sql .= " WHERE " . implode(" AND ", $where); }
-$sql .= " ORDER BY FIELD(status, 'Available', 'Pending', 'Reserved', 'Adopted'), name";
+$condition = implode(' AND ', $where);
+$countStmt = $conn->prepare("SELECT COUNT(*) FROM pets WHERE {$condition}");
+$countStmt->execute($params);
+$petTotal = (int) $countStmt->get_result()->fetch_row()[0];
+$perPage = 12;
+$pageCount = max(1, (int) ceil($petTotal / $perPage));
+$page = min($browseQuery['page'], $pageCount);
+$browseQuery['page'] = $page;
+$offset = ($page - 1) * $perPage;
+$petStmt = $conn->prepare("SELECT * FROM pets WHERE {$condition}
+    ORDER BY FIELD(status, 'Available', 'Pending', 'Reserved', 'Adopted'), name, id LIMIT {$perPage} OFFSET {$offset}");
+$petStmt->execute($params);
+$petRows = $petStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-$petStmt = $conn->prepare($sql);
-if ($params) { $petStmt->bind_param($paramTypes, ...$params); }
-$petStmt->execute();
-$pets = $petStmt->get_result();
-$petRows = [];
-$reservedPetRows = [];
-while ($pet = $pets->fetch_assoc()) {
-    if ($pet['status'] === 'Adopted') {
-        $adoptedPetRows[] = $pet;
-    } elseif ($pet['status'] === 'Reserved') {
-        $reservedPetRows[] = $pet;
-    } else {
-        $petRows[] = $pet;
-    }
-}
-$adoptedPetRows ??= [];
+$hasMoreFilters = $breed !== '' || $size !== '' || $gender !== '' || $vaccinated !== '';
+$hasFilters = $hasMoreFilters || $search !== '' || $type !== '';
+$showRecommendations = $tab === 'accepting' && $page === 1 && !$hasFilters;
 
-$queuedPets = [];
-$queueStmt = $conn->prepare("SELECT pet_id FROM adoption_applications WHERE user_email = ? AND status IN ('Pending', 'Under Review')");
-$queueStmt->execute([$userEmail]);
-foreach ($queueStmt->get_result() as $queued) {
-    $queuedPets[(int) $queued['pet_id']] = true;
+$applicationIdsByPet = [];
+$applicationStmt = $conn->prepare("SELECT id, pet_id FROM adoption_applications
+    WHERE user_email = ? AND status IN ('Pending', 'Under Review', 'Approved', 'Completed') ORDER BY id DESC");
+$applicationStmt->execute([$userEmail]);
+foreach ($applicationStmt->get_result() as $application) {
+    $applicationIdsByPet[(int) $application['pet_id']] ??= (int) $application['id'];
 }
 
 $favoriteRows = [];
@@ -280,7 +301,7 @@ while ($preference = $preferenceResult->fetch_assoc()) {
 }
 
 $recommendedPets = [];
-if ($typePreferences || $breedPreferences || $sizePreferences) {
+if ($showRecommendations && ($typePreferences || $breedPreferences || $sizePreferences)) {
     $availablePets = $conn->query("SELECT * FROM pets WHERE status = 'Available'");
     while ($pet = $availablePets->fetch_assoc()) {
         $score = ($typePreferences[$pet['type']] ?? 0) + ($breedPreferences[$pet['breed']] ?? 0) + ($sizePreferences[$pet['size']] ?? 0);
@@ -339,82 +360,91 @@ unset($_SESSION['flash_message']);
             <?php if ($flash): ?><div class="flash-message"><?= e($flash) ?></div><?php endif; ?>
         </section>
 
-        <form class="filter-bar filter-bar-extended" method="get" action="adopt.php#pets">
-            <input type="text" name="search" placeholder="Search name, dog, cat..." value="<?= e($search) ?>">
-            <select name="type"><option value="">All types</option><?php foreach (['Dog' => 'Dogs', 'Cat' => 'Cats', 'Rabbit' => 'Rabbits', 'Bird' => 'Birds', 'Fish' => 'Fish', 'Reptile' => 'Reptiles', 'Other' => 'Other'] as $value => $label): ?><option value="<?= $value ?>" <?= $type === $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select>
-            <input type="text" name="breed" placeholder="Breed" value="<?= e($breed) ?>">
-            <select name="size"><option value="">All sizes</option><option value="Small" <?= $size === 'Small' ? 'selected' : '' ?>>Small</option><option value="Medium" <?= $size === 'Medium' ? 'selected' : '' ?>>Medium</option><option value="Large" <?= $size === 'Large' ? 'selected' : '' ?>>Large</option></select>
-            <select name="gender"><option value="">All genders</option><option value="Male" <?= $gender === 'Male' ? 'selected' : '' ?>>Male</option><option value="Female" <?= $gender === 'Female' ? 'selected' : '' ?>>Female</option><option value="Unknown" <?= $gender === 'Unknown' ? 'selected' : '' ?>>Unknown</option></select>
-            <select name="vaccinated"><option value="">Vaccination</option><option value="1" <?= $vaccinated === '1' ? 'selected' : '' ?>>Vaccinated</option><option value="0" <?= $vaccinated === '0' ? 'selected' : '' ?>>Not vaccinated</option></select>
-            <select name="status"><option value="">All statuses</option><?php foreach (['Available', 'Pending', 'Reserved', 'Adopted'] as $option): ?><option value="<?= $option ?>" <?= $status === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select>
-            <button type="submit">Filter</button>
-            <a href="adopt.php#pets">Clear</a>
+        <nav class="pet-status-tabs" aria-label="Pet availability">
+            <?php foreach ($petTabs as $value => $label): ?>
+                <a href="<?= e(petBrowseUrl($browseQuery, ['tab' => $value, 'page' => 1])) ?>" <?= $tab === $value ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
+            <?php endforeach; ?>
+        </nav>
+
+        <form class="filter-bar pet-browse-filters" method="get" action="adopt.php#pets" role="search" aria-label="Search pets">
+            <input type="hidden" name="tab" value="<?= e($tab) ?>">
+            <div class="pet-filter-main">
+                <label>Search pets<input type="search" name="search" placeholder="Pet name, breed, or type" value="<?= e($search) ?>"></label>
+                <label>Pet type<select name="type"><option value="">All types</option><?php foreach (['Dog' => 'Dogs', 'Cat' => 'Cats', 'Rabbit' => 'Rabbits', 'Bird' => 'Birds', 'Fish' => 'Fish', 'Reptile' => 'Reptiles', 'Other' => 'Other'] as $value => $label): ?><option value="<?= $value ?>" <?= $type === (string) $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>
+            </div>
+            <details class="pet-more-filters" <?= $hasMoreFilters ? 'open' : '' ?>>
+                <summary>More filters</summary>
+                <div class="pet-filter-options">
+                    <label>Breed<input type="text" name="breed" value="<?= e($breed) ?>"></label>
+                    <label>Size<select name="size"><option value="">All sizes</option><?php foreach (['Small' => 'Small', 'Medium' => 'Medium', 'Large' => 'Large'] as $value => $label): ?><option value="<?= $value ?>" <?= $size === (string) $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>
+                    <label>Gender<select name="gender"><option value="">All genders</option><?php foreach (['Male' => 'Male', 'Female' => 'Female', 'Unknown' => 'Unknown'] as $value => $label): ?><option value="<?= $value ?>" <?= $gender === (string) $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>
+                    <label>Vaccination<select name="vaccinated"><option value="">Any status</option><?php foreach (['1' => 'Vaccinated', '0' => 'Not vaccinated'] as $value => $label): ?><option value="<?= $value ?>" <?= $vaccinated === (string) $value ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>
+                </div>
+            </details>
+            <div class="pet-filter-actions">
+                <button type="submit">Search</button>
+                <?php if ($hasFilters): ?><a href="<?= e(petBrowseUrl(['tab' => $tab])) ?>">Clear filters</a><?php endif; ?>
+            </div>
         </form>
 
-        <?php if ($recommendedPets): ?>
-            <section class="recommendations-section" aria-labelledby="recommendations-heading">
-                <div><p class="section-kicker">Personalized picks</p><h2 id="recommendations-heading">Recommended for You</h2><p>Based on pets you viewed, favorited, and applied for.</p></div>
-                <div class="recommendation-grid">
-                    <?php foreach ($recommendedPets as $pet): ?><article class="recommendation-card"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"><div><h3><?= e($pet['name']) ?></h3><p><?= e($pet['breed']) ?> &bull; <?= e($pet['size']) ?></p><button class="btn-details" type="button" data-open-details data-pet-id="<?= (int) $pet['id'] ?>" data-status="<?= e($pet['status']) ?>" data-name="<?= e($pet['name']) ?>" data-health="<?= e($pet['health']) ?>" data-backstory="<?= e($pet['backstory']) ?>" data-condition="<?= e($pet['pet_condition']) ?>" data-temperament="<?= e($pet['temperament'] ?? 'Not provided') ?>" data-compatibility="<?= e($pet['compatibility'] ?? 'Not provided') ?>" data-spayed-neutered="<?= e($pet['spayed_neutered'] ?? 'Unknown') ?>" data-special-needs="<?= e($pet['special_needs'] ?? 'None reported') ?>" data-intake-date="<?= e($pet['intake_date'] ?? 'Not provided') ?>" data-vaccinated="<?= $pet['vaccinated'] ? 'Yes' : 'No' ?>">View Details</button></div></article><?php endforeach; ?>
-                </div>
-            </section>
-        <?php endif; ?>
-
-        <section class="pet-listing-section" aria-labelledby="active-pets-heading" data-queued-pets="<?= e(json_encode(array_keys($queuedPets))) ?>">
-            <h2 class="pet-listing-heading" id="active-pets-heading">Pets Accepting Applications</h2>
-            <div class="pet-container">
-            <?php if (!$petRows): ?><p class="empty-state">No available or pending pets matched your filters.</p><?php endif; ?>
-            <?php foreach ($petRows as $pet): ?>
-                <?php
-                $isFavorite = isset($favoriteRows[(int) $pet['id']]);
-                $isQueued = isset($queuedPets[(int) $pet['id']]);
-                ?>
-                <article class="pet-card">
-                    <div class="pet-image"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"></div>
-                    <div class="pet-details">
-                        <h3 class="pet-name"><?= e($pet['name']) ?></h3>
-                        <p class="pet-breed"><?= e($pet['breed']) ?> &bull; <?= e($pet['gender']) ?> &bull; <?= e($pet['age']) ?> &bull; <?= e($pet['size']) ?></p>
-                        <span class="status-tag <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span>
-                        <div class="pet-actions pet-actions-three">
-                            <button class="btn-adopt" type="button" data-open-adopt data-pet-id="<?= (int) $pet['id'] ?>" data-pet-name="<?= e($pet['name']) ?>" <?= $isQueued ? 'disabled' : '' ?>><?= $isQueued ? 'In Queue' : ($pet['status'] === 'Pending' ? 'Join Queue' : 'Adopt Me!') ?></button>
-                            <button class="btn-details" type="button" data-open-details data-pet-id="<?= (int) $pet['id'] ?>" data-status="<?= e($pet['status']) ?>" data-name="<?= e($pet['name']) ?>" data-health="<?= e($pet['health']) ?>" data-backstory="<?= e($pet['backstory']) ?>" data-condition="<?= e($pet['pet_condition']) ?>" data-temperament="<?= e($pet['temperament'] ?? 'Not provided') ?>" data-compatibility="<?= e($pet['compatibility'] ?? 'Not provided') ?>" data-spayed-neutered="<?= e($pet['spayed_neutered'] ?? 'Unknown') ?>" data-special-needs="<?= e($pet['special_needs'] ?? 'None reported') ?>" data-intake-date="<?= e($pet['intake_date'] ?? 'Not provided') ?>" data-vaccinated="<?= $pet['vaccinated'] ? 'Yes' : 'No' ?>">Details</button>
-                            <form method="post" class="favorite-form">
-                                <input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>">
-                                <button class="btn-favorite <?= $isFavorite ? 'is-favorite' : '' ?>" type="submit" name="toggle_favorite" title="<?= $isFavorite ? 'Remove favorite' : 'Add favorite' ?>"><i class="fa-solid fa-heart"></i></button>
-                            </form>
-                        </div>
-                    </div>
-                </article>
-            <?php endforeach; ?>
+        <section class="pet-listing-section" aria-labelledby="pet-results-heading">
+            <div class="pet-results-heading">
+                <h2 id="pet-results-heading"><?= e($petTabs[$tab]) ?></h2>
+                <p><?= $petTotal ?> <?= $petTotal === 1 ? 'pet' : 'pets' ?> found</p>
             </div>
-        </section>
-
-        <?php foreach ([
-            ['status' => 'Reserved', 'id' => 'reserved-pets-heading', 'title' => 'Reserved Pets', 'rows' => $reservedPetRows],
-            ['status' => 'Adopted', 'id' => 'adopted-pets-heading', 'title' => 'Already Adopted', 'rows' => $adoptedPetRows],
-        ] as $closedGroup): ?>
-        <?php if ($closedGroup['rows']): ?>
-            <section class="adopted-pets-section" aria-labelledby="<?= $closedGroup['id'] ?>">
-                <p class="section-kicker">Not available for applications</p>
-                <h2 class="pet-listing-heading" id="<?= $closedGroup['id'] ?>"><?= $closedGroup['title'] ?></h2>
-                <div class="pet-container">
-                    <?php foreach ($closedGroup['rows'] as $pet): ?>
-                        <article class="pet-card adopted-pet-card">
-                            <div class="pet-image"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"></div>
+            <?php if (!$petRows): ?><p class="empty-state"><?= $hasFilters ? 'No pets match your filters.' : 'No pets in this section yet.' ?></p><?php endif; ?>
+            <?php
+            $cardGroups = [$petRows];
+            if ($recommendedPets) $cardGroups[] = $recommendedPets;
+            ?>
+            <?php foreach ($cardGroups as $groupIndex => $cards): ?>
+                <?php if ($groupIndex > 0): ?>
+                    <details class="recommendations-section pet-recommendations">
+                        <summary>Recommended for You</summary>
+                <?php endif; ?>
+                <div class="pet-container pet-browse-grid">
+                    <?php foreach ($cards as $pet): ?>
+                        <?php
+                        $petId = (int) $pet['id'];
+                        $isFavorite = isset($favoriteRows[$petId]);
+                        $applicationId = $applicationIdsByPet[$petId] ?? null;
+                        $canApply = in_array($pet['status'], ['Available', 'Pending'], true);
+                        ?>
+                        <article class="pet-card">
+                            <div class="pet-image"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>" loading="lazy"></div>
                             <div class="pet-details">
                                 <h3 class="pet-name"><?= e($pet['name']) ?></h3>
-                                <p class="pet-breed"><?= e($pet['breed']) ?> &bull; <?= e($pet['gender']) ?> &bull; <?= e($pet['age']) ?> &bull; <?= e($pet['size']) ?></p>
-                                <span class="status-tag <?= strtolower($closedGroup['status']) ?>"><?= $closedGroup['status'] ?></span>
-                                <div class="pet-actions">
-                                    <button class="btn-details" type="button" data-open-details data-pet-id="<?= (int) $pet['id'] ?>" data-status="<?= e($pet['status']) ?>" data-name="<?= e($pet['name']) ?>" data-health="<?= e($pet['health']) ?>" data-backstory="<?= e($pet['backstory']) ?>" data-condition="<?= e($pet['pet_condition']) ?>" data-temperament="<?= e($pet['temperament'] ?? 'Not provided') ?>" data-compatibility="<?= e($pet['compatibility'] ?? 'Not provided') ?>" data-spayed-neutered="<?= e($pet['spayed_neutered'] ?? 'Unknown') ?>" data-special-needs="<?= e($pet['special_needs'] ?? 'None reported') ?>" data-intake-date="<?= e($pet['intake_date'] ?? 'Not provided') ?>" data-vaccinated="<?= $pet['vaccinated'] ? 'Yes' : 'No' ?>">Details</button>
+                                <p class="pet-breed"><?= e($pet['breed']) ?> &bull; <?= e($pet['age']) ?> &bull; <?= e($pet['size']) ?></p>
+                                <span class="status-tag <?= strtolower(e($pet['status'])) ?>"><?= $canApply ? 'Accepting Applications' : e($pet['status']) ?></span>
+                                <div class="pet-browse-actions">
+                                    <?php if ($applicationId !== null): ?>
+                                        <a class="btn-adopt pet-primary-action" href="profile.php#application-<?= $applicationId ?>">View My Application</a>
+                                    <?php elseif ($canApply): ?>
+                                        <button class="btn-adopt pet-primary-action" type="button" data-open-adopt data-pet-id="<?= $petId ?>" data-pet-name="<?= e($pet['name']) ?>">Apply to Adopt</button>
+                                    <?php endif; ?>
+                                    <button class="btn-details" type="button" data-open-details data-pet-id="<?= (int) $pet['id'] ?>" data-application-id="<?= $applicationId ?? '' ?>" data-status="<?= e($pet['status']) ?>" data-name="<?= e($pet['name']) ?>" data-health="<?= e($pet['health']) ?>" data-backstory="<?= e($pet['backstory']) ?>" data-condition="<?= e($pet['pet_condition']) ?>" data-temperament="<?= e($pet['temperament'] ?? 'Not provided') ?>" data-compatibility="<?= e($pet['compatibility'] ?? 'Not provided') ?>" data-spayed-neutered="<?= e($pet['spayed_neutered'] ?? 'Unknown') ?>" data-special-needs="<?= e($pet['special_needs'] ?? 'None reported') ?>" data-intake-date="<?= e($pet['intake_date'] ?? 'Not provided') ?>" data-vaccinated="<?= $pet['vaccinated'] ? 'Yes' : 'No' ?>">Details</button>
+                                    <?php if ($canApply): ?>
+                                        <form method="post" action="<?= e(petBrowseUrl($browseQuery)) ?>" class="favorite-form">
+                                            <input type="hidden" name="pet_id" value="<?= $petId ?>">
+                                            <button class="btn-favorite <?= $isFavorite ? 'is-favorite' : '' ?>" type="submit" name="toggle_favorite" aria-label="<?= $isFavorite ? 'Remove favorite' : 'Add favorite' ?>" title="<?= $isFavorite ? 'Remove favorite' : 'Add favorite' ?>"><i class="fa-solid fa-heart" aria-hidden="true"></i></button>
+                                        </form>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </article>
                     <?php endforeach; ?>
                 </div>
-            </section>
-        <?php endif; ?>
-        <?php endforeach; ?>
+                <?php if ($groupIndex === 0 && $pageCount > 1): ?>
+                    <nav class="pet-pagination" aria-label="Pet listing pagination">
+                        <?php if ($page > 1): ?><a href="<?= e(petBrowseUrl($browseQuery, ['page' => $page - 1])) ?>" rel="prev">Previous</a><?php endif; ?>
+                        <span>Page <?= $page ?> of <?= $pageCount ?></span>
+                        <?php if ($page < $pageCount): ?><a href="<?= e(petBrowseUrl($browseQuery, ['page' => $page + 1])) ?>" rel="next">Next</a><?php endif; ?>
+                    </nav>
+                <?php elseif ($groupIndex > 0): ?>
+                    </details>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        </section>
 
     </main>
 
@@ -501,7 +531,8 @@ unset($_SESSION['flash_message']);
             </dl>
             <div class="details-actions">
                 <p id="detailsAdoptHint">Ready to meet your new companion?</p>
-                <button class="submit-btn details-adopt-button" id="detailsAdoptButton" type="button">Adopt Me!</button>
+                <button class="submit-btn details-adopt-button" id="detailsAdoptButton" type="button">Apply to Adopt</button>
+                <a class="btn-adopt details-adopt-button" id="detailsApplicationLink" href="profile.php" hidden>View My Application</a>
             </div>
         </div>
     </div>

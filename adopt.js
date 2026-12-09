@@ -12,9 +12,9 @@ if (menuOpenButton && menuCloseButton) {
 const adoptModal = document.querySelector("#adoptModal");
 const detailsModal = document.querySelector("#detailsModal");
 const detailsAdoptButton = document.querySelector("#detailsAdoptButton");
+const detailsApplicationLink = document.querySelector("#detailsApplicationLink");
 const policyModal = document.querySelector("#policyModal");
 const contactModal = document.querySelector("#contactModal");
-const queuedPets = new Set(JSON.parse(document.querySelector("[data-queued-pets]")?.dataset.queuedPets ?? "[]"));
 
 document.querySelectorAll(".pet-image img").forEach((image) => {
     const showFallback = () => image.parentElement.classList.add("is-missing");
@@ -75,15 +75,17 @@ document.querySelectorAll("[data-open-details]").forEach((button) => {
         document.querySelector("#detailsCondition").textContent = button.dataset.condition;
         document.querySelector("#detailsVaccinated").textContent = button.dataset.vaccinated;
         const canApply = ["Available", "Pending"].includes(button.dataset.status);
-        const inQueue = queuedPets.has(Number(button.dataset.petId));
+        const applicationId = button.dataset.applicationId;
+        const hasApplication = Boolean(applicationId);
         detailsAdoptButton.dataset.petId = button.dataset.petId;
         detailsAdoptButton.dataset.petName = button.dataset.name;
-        detailsAdoptButton.disabled = !canApply || inQueue;
-        detailsAdoptButton.textContent = !canApply ? (button.dataset.status === "Reserved" ? "Reserved" : "Not Available") : inQueue ? "In Queue"
-            : button.dataset.status === "Pending" ? "Join Queue" : "Adopt Me!";
-        document.querySelector("#detailsAdoptHint").textContent = !canApply
-            ? "This pet is not accepting applications."
-            : inQueue ? "Your application is awaiting review." : "Applications are reviewed by an administrator.";
+        detailsAdoptButton.disabled = !canApply || hasApplication;
+        detailsAdoptButton.hidden = !canApply || hasApplication;
+        detailsApplicationLink.hidden = !hasApplication;
+        if (hasApplication) detailsApplicationLink.href = `profile.php#application-${applicationId}`;
+        document.querySelector("#detailsAdoptHint").textContent = hasApplication
+            ? "You have an application for this pet."
+            : canApply ? "Applications are reviewed by an administrator." : "This pet is not accepting applications.";
         openModal(detailsModal);
     });
 });
