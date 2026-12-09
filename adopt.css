@@ -600,6 +600,7 @@ header .navbar {
 }
 
 .adopted-pet-card { opacity: 0.94; }
+.reserved { background: #fef3c7; color: #854d0e; }
 .adopted-pet-card .pet-actions { grid-template-columns: minmax(0, 1fr); justify-items: center; }
 .adopted-pet-card .btn-details { min-inline-size: min(100%, 100px); }
 

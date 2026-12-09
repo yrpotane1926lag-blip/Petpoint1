@@ -230,16 +230,19 @@ if ($search !== '') {
 
 $sql = "SELECT * FROM pets";
 if ($where) { $sql .= " WHERE " . implode(" AND ", $where); }
-$sql .= " ORDER BY FIELD(status, 'Available', 'Pending', 'Adopted'), name";
+$sql .= " ORDER BY FIELD(status, 'Available', 'Pending', 'Reserved', 'Adopted'), name";
 
 $petStmt = $conn->prepare($sql);
 if ($params) { $petStmt->bind_param($paramTypes, ...$params); }
 $petStmt->execute();
 $pets = $petStmt->get_result();
 $petRows = [];
+$reservedPetRows = [];
 while ($pet = $pets->fetch_assoc()) {
     if ($pet['status'] === 'Adopted') {
         $adoptedPetRows[] = $pet;
+    } elseif ($pet['status'] === 'Reserved') {
+        $reservedPetRows[] = $pet;
     } else {
         $petRows[] = $pet;
     }
@@ -343,7 +346,7 @@ unset($_SESSION['flash_message']);
             <select name="size"><option value="">All sizes</option><option value="Small" <?= $size === 'Small' ? 'selected' : '' ?>>Small</option><option value="Medium" <?= $size === 'Medium' ? 'selected' : '' ?>>Medium</option><option value="Large" <?= $size === 'Large' ? 'selected' : '' ?>>Large</option></select>
             <select name="gender"><option value="">All genders</option><option value="Male" <?= $gender === 'Male' ? 'selected' : '' ?>>Male</option><option value="Female" <?= $gender === 'Female' ? 'selected' : '' ?>>Female</option><option value="Unknown" <?= $gender === 'Unknown' ? 'selected' : '' ?>>Unknown</option></select>
             <select name="vaccinated"><option value="">Vaccination</option><option value="1" <?= $vaccinated === '1' ? 'selected' : '' ?>>Vaccinated</option><option value="0" <?= $vaccinated === '0' ? 'selected' : '' ?>>Not vaccinated</option></select>
-            <select name="status"><option value="">All statuses</option><option value="Available" <?= $status === 'Available' ? 'selected' : '' ?>>Available</option><option value="Pending" <?= $status === 'Pending' ? 'selected' : '' ?>>Pending</option><option value="Adopted" <?= $status === 'Adopted' ? 'selected' : '' ?>>Adopted</option></select>
+            <select name="status"><option value="">All statuses</option><?php foreach (['Available', 'Pending', 'Reserved', 'Adopted'] as $option): ?><option value="<?= $option ?>" <?= $status === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select>
             <button type="submit">Filter</button>
             <a href="adopt.php#pets">Clear</a>
         </form>
@@ -386,18 +389,22 @@ unset($_SESSION['flash_message']);
             </div>
         </section>
 
-        <?php if ($adoptedPetRows): ?>
-            <section class="adopted-pets-section" aria-labelledby="adopted-pets-heading">
+        <?php foreach ([
+            ['status' => 'Reserved', 'id' => 'reserved-pets-heading', 'title' => 'Reserved Pets', 'rows' => $reservedPetRows],
+            ['status' => 'Adopted', 'id' => 'adopted-pets-heading', 'title' => 'Already Adopted', 'rows' => $adoptedPetRows],
+        ] as $closedGroup): ?>
+        <?php if ($closedGroup['rows']): ?>
+            <section class="adopted-pets-section" aria-labelledby="<?= $closedGroup['id'] ?>">
                 <p class="section-kicker">Not available for applications</p>
-                <h2 class="pet-listing-heading" id="adopted-pets-heading">Already Adopted</h2>
+                <h2 class="pet-listing-heading" id="<?= $closedGroup['id'] ?>"><?= $closedGroup['title'] ?></h2>
                 <div class="pet-container">
-                    <?php foreach ($adoptedPetRows as $pet): ?>
+                    <?php foreach ($closedGroup['rows'] as $pet): ?>
                         <article class="pet-card adopted-pet-card">
                             <div class="pet-image"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"></div>
                             <div class="pet-details">
                                 <h3 class="pet-name"><?= e($pet['name']) ?></h3>
                                 <p class="pet-breed"><?= e($pet['breed']) ?> &bull; <?= e($pet['gender']) ?> &bull; <?= e($pet['age']) ?> &bull; <?= e($pet['size']) ?></p>
-                                <span class="status-tag adopted">Adopted</span>
+                                <span class="status-tag <?= strtolower($closedGroup['status']) ?>"><?= $closedGroup['status'] ?></span>
                                 <div class="pet-actions">
                                     <button class="btn-details" type="button" data-open-details data-pet-id="<?= (int) $pet['id'] ?>" data-status="<?= e($pet['status']) ?>" data-name="<?= e($pet['name']) ?>" data-health="<?= e($pet['health']) ?>" data-backstory="<?= e($pet['backstory']) ?>" data-condition="<?= e($pet['pet_condition']) ?>" data-temperament="<?= e($pet['temperament'] ?? 'Not provided') ?>" data-compatibility="<?= e($pet['compatibility'] ?? 'Not provided') ?>" data-spayed-neutered="<?= e($pet['spayed_neutered'] ?? 'Unknown') ?>" data-special-needs="<?= e($pet['special_needs'] ?? 'None reported') ?>" data-intake-date="<?= e($pet['intake_date'] ?? 'Not provided') ?>" data-vaccinated="<?= $pet['vaccinated'] ? 'Yes' : 'No' ?>">Details</button>
                                 </div>
@@ -407,6 +414,7 @@ unset($_SESSION['flash_message']);
                 </div>
             </section>
         <?php endif; ?>
+        <?php endforeach; ?>
 
     </main>
 

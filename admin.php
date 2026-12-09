@@ -105,6 +105,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $age = trim($_POST['age']);
         $size = trim($_POST['size']);
         $status = trim($_POST['status']);
+        if (!in_array($status, $petStatusOptions, true)) {
+            $status = 'Available';
+        }
         $health = trim($_POST['health']);
         $backstory = trim($_POST['backstory']);
         $condition = trim($_POST['pet_condition']);
@@ -117,7 +120,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $imageUrl = uploadPetImage($_FILES['pet_image'] ?? [], '');
 
         if ($id > 0) {
-            $stmt = $conn->prepare("UPDATE pets SET name=?, type=?, breed=?, gender=?, age=?, size=?, image_url=COALESCE(NULLIF(?, ''), image_url), status=?, health=?, backstory=?, pet_condition=?, temperament=?, compatibility=?, spayed_neutered=?, special_needs=?, intake_date=?, vaccinated=? WHERE id=?");
+            $stmt = $conn->prepare("UPDATE pets SET name=?, type=?, breed=?, gender=?, age=?, size=?, image_url=COALESCE(NULLIF(?, ''), image_url),
+                status=CASE
+                    WHEN EXISTS (SELECT 1 FROM adoption_applications aa WHERE aa.pet_id = pets.id AND aa.status = 'Completed') THEN 'Adopted'
+                    WHEN EXISTS (SELECT 1 FROM adoption_applications aa WHERE aa.pet_id = pets.id AND aa.status = 'Approved') THEN 'Reserved'
+                    ELSE ? END,
+                health=?, backstory=?, pet_condition=?, temperament=?, compatibility=?, spayed_neutered=?, special_needs=?, intake_date=?, vaccinated=? WHERE id=?");
             $stmt->bind_param("ssssssssssssssssii", $name, $type, $breed, $gender, $age, $size, $imageUrl, $status, $health, $backstory, $condition, $temperament, $compatibility, $spayedNeutered, $specialNeeds, $intakeDate, $vaccinated, $id);
             $stmt->execute();
             logAdminActivity($conn, 'Updated pet', "Pet ID {$id}: {$name}");
@@ -167,7 +175,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ksort($decisions, SORT_NUMERIC);
             $changed = [];
             $affectedPets = [];
-            $newSelections = [];
+            $newCompletions = [];
             $autoRejected = 0;
             try {
                 $conn->begin_transaction();
@@ -195,6 +203,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($status === $application['status'] && $notes === ($application['admin_notes'] ?? '')) {
                         continue;
                     }
+                    if ($application['status'] === 'Completed') {
+                        throw new DomainException("Completed application #{$id} is read-only. No decisions were saved.");
+                    }
+                    if ($status === 'Completed' && $application['status'] !== 'Approved') {
+                        throw new DomainException("Approve application #{$id} before marking it completed. No decisions were saved.");
+                    }
                     $update->bind_param("ssi", $status, $notes, $id);
                     $update->execute();
                     $history->bind_param("isss", $id, $status, $notes, $changedBy);
@@ -203,9 +217,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $changed[$id] = [$application, $status, $notes, false];
                     if ($status !== $application['status']) {
                         $affectedPets[$application['pet_id']] = true;
-                        if (in_array($status, ['Approved', 'Completed'], true)
-                            && !in_array($application['status'], ['Approved', 'Completed'], true)) {
-                            $newSelections[$application['pet_id']] = $application['pet_name'];
+                        if ($status === 'Completed') {
+                            $newCompletions[$application['pet_id']] = $application['pet_name'];
                         }
                     }
                 }
@@ -214,7 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $updatePet = $conn->prepare("UPDATE pets SET status = ? WHERE id = ?");
                 $reject = $conn->prepare("UPDATE adoption_applications SET status = 'Rejected' WHERE id = ?");
                 $rejectedStatus = 'Rejected';
-                $rejectionReason = 'Another applicant was selected for this pet.';
+                $rejectionReason = 'This pet was adopted and its waitlist was closed.';
                 foreach (array_keys($affectedPets) as $petId) {
                     $petDecision->bind_param("i", $petId);
                     $petDecision->execute();
@@ -225,7 +238,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($chosen > 1) {
                         throw new DomainException("Only one applicant can be selected per pet (pet #{$petId}). No decisions were saved.");
                     }
-                    if ($chosen === 1 && isset($newSelections[$petId])) {
+                    if ($chosen === 1 && ($statuses['Completed'] ?? 0) === 1 && isset($newCompletions[$petId])) {
                         foreach ($applicationsForPet as $other) {
                             if (!in_array($other['status'], ['Pending', 'Under Review'], true)) {
                                 continue;
@@ -236,12 +249,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $history->bind_param("isss", $otherId, $rejectedStatus, $rejectionReason, $changedBy);
                             $history->execute();
                             logAdminActivity($conn, 'Closed queued application', "Application ID {$otherId}: Rejected");
-                            $other['pet_name'] = $newSelections[$petId];
+                            $other['pet_name'] = $newCompletions[$petId];
                             $changed[$otherId] = [$other, $rejectedStatus, '', true];
                             $autoRejected++;
                         }
                     }
-                    $petStatus = $chosen ? 'Adopted' : ($queued ? 'Pending' : 'Available');
+                    $petStatus = ($statuses['Completed'] ?? 0) > 0 ? 'Adopted'
+                        : (($statuses['Approved'] ?? 0) > 0 ? 'Reserved' : ($queued ? 'Pending' : 'Available'));
                     $updatePet->bind_param("si", $petStatus, $petId);
                     $updatePet->execute();
                 }
@@ -264,9 +278,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $failedEmails = 0;
             foreach ($changed as [$application, $status, $notes, $automatic]) {
                 $message = $automatic
-                    ? "Thank you for applying to adopt {$application['pet_name']}. Another applicant was selected, so your application has been closed."
+                    ? "Thank you for applying to adopt {$application['pet_name']}. This pet has been adopted, so your waitlisted application has been closed."
                     : "Your adoption application for {$application['pet_name']} is now {$status}."
                         . ($notes !== '' ? "\n\nAdmin note: {$notes}" : '');
+                if ($status === 'Approved') {
+                    $message .= "\n\n{$application['pet_name']} is reserved for you. Contact PetPoint to arrange the handover.";
+                }
                 try {
                     $saved = sendPetPointMail($application['user_email'], "PetPoint Adoption Application {$status}",
                         "Hello {$application['user_name']},\n\n{$message}\n\nThank you,\nPetPoint");
@@ -330,26 +347,27 @@ if (isset($_GET['edit_pet'])) {
 }
 
 $pets = $conn->query("SELECT * FROM pets ORDER BY created_at DESC");
-$applications = $conn->query("SELECT aa.*, p.name AS pet_name, p.type, p.breed,
+$applications = $conn->query("SELECT aa.*, p.name AS pet_name, p.type, p.breed, p.status AS pet_status,
     EXISTS (SELECT 1 FROM adoption_id_proofs proof WHERE proof.application_id = aa.id) AS has_id_proof,
     (SELECT COUNT(*)
      FROM adoption_applications prior
      WHERE LOWER(TRIM(prior.user_email)) = LOWER(TRIM(aa.user_email))
        AND prior.id <> aa.id
-       AND prior.status IN ('Approved', 'Completed')) AS previous_adoption_count,
+       AND prior.status = 'Completed') AS previous_adoption_count,
     (SELECT GROUP_CONCAT(CONCAT(prior_pet.name, ' - ', prior.status, ' - ', DATE_FORMAT(prior.created_at, '%Y-%m-%d')) ORDER BY prior.created_at DESC SEPARATOR '||')
      FROM adoption_applications prior
      JOIN pets prior_pet ON prior_pet.id = prior.pet_id
      WHERE LOWER(TRIM(prior.user_email)) = LOWER(TRIM(aa.user_email))
        AND prior.id <> aa.id
-       AND prior.status IN ('Approved', 'Completed')) AS previous_adoption_history
+       AND prior.status = 'Completed') AS previous_adoption_history
     FROM adoption_applications aa
     JOIN pets p ON p.id = aa.pet_id
     ORDER BY p.name, p.id, aa.created_at, aa.id");
 $applicationGroups = [
-    ['title' => 'Adoption Queues', 'id' => 'pending-requests', 'rows' => []],
-    ['title' => 'Approved / Completed', 'id' => 'approved-requests', 'rows' => []],
-    ['title' => 'Rejected Requests', 'id' => 'other-requests', 'rows' => []],
+    'queue' => ['title' => 'Adoption Queues and Waitlists', 'id' => 'pending-requests', 'rows' => []],
+    'Approved' => ['title' => 'Approved Requests', 'id' => 'approved-requests', 'rows' => []],
+    'Completed' => ['title' => 'Completed Adoptions', 'id' => 'completed-requests', 'rows' => []],
+    'Rejected' => ['title' => 'Rejected Requests', 'id' => 'other-requests', 'rows' => []],
 ];
 $queueCounts = [];
 while ($application = $applications->fetch_assoc()) {
@@ -357,11 +375,9 @@ while ($application = $applications->fetch_assoc()) {
         $id = (int) $application['pet_id'];
         $queueCounts[$id] = ($queueCounts[$id] ?? 0) + 1;
         $application['queue_position'] = $queueCounts[$id];
-        $applicationGroups[0]['rows'][] = $application;
-    } elseif (in_array($application['status'], ['Approved', 'Completed'], true)) {
-        $applicationGroups[1]['rows'][] = $application;
-    } else {
-        $applicationGroups[2]['rows'][] = $application;
+        $applicationGroups['queue']['rows'][] = $application;
+    } elseif (isset($applicationGroups[$application['status']])) {
+        $applicationGroups[$application['status']]['rows'][] = $application;
     }
 }
 $users = $conn->query("SELECT id, name, email, role, phone, address, created_at FROM users ORDER BY created_at DESC");
@@ -388,7 +404,7 @@ $statusRows = resultRows($conn->query("SELECT status AS label, COUNT(*) AS total
 $genderRows = resultRows($conn->query("SELECT gender AS label, COUNT(*) AS total FROM pets GROUP BY gender ORDER BY total DESC"));
 $typeRows = resultRows($conn->query("SELECT type AS label, COUNT(*) AS total FROM pets GROUP BY type ORDER BY total DESC"));
 $monthlyRows = resultRows($conn->query("SELECT DATE_FORMAT(created_at, '%Y-%m') AS label, COUNT(*) AS total FROM adoption_applications GROUP BY DATE_FORMAT(created_at, '%Y-%m') ORDER BY label DESC LIMIT 6"));
-$mostAdoptedRows = resultRows($conn->query("SELECT p.name, p.type, p.breed, p.gender, COUNT(aa.id) AS total FROM pets p LEFT JOIN adoption_applications aa ON aa.pet_id = p.id AND aa.status IN ('Approved', 'Completed') GROUP BY p.id, p.name, p.type, p.breed, p.gender ORDER BY total DESC, p.name ASC LIMIT 5"));
+$mostAdoptedRows = resultRows($conn->query("SELECT p.name, p.type, p.breed, p.gender, COUNT(aa.id) AS total FROM pets p LEFT JOIN adoption_applications aa ON aa.pet_id = p.id AND aa.status = 'Completed' GROUP BY p.id, p.name, p.type, p.breed, p.gender ORDER BY total DESC, p.name ASC LIMIT 5"));
 $chartStatusLabels = array_column($statusRows, 'label');
 $chartStatusValues = array_map('intval', array_column($statusRows, 'total'));
 $chartTypeLabels = array_column($typeRows, 'label');
@@ -442,7 +458,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                 <div class="analysis-card chart-card"><h3>Pets by Type</h3><canvas id="petTypeChart" aria-label="Pets by type bar graph"></canvas></div>
                 <div class="analysis-card chart-card"><h3>Application Outcomes</h3><canvas id="applicationOutcomesChart" role="img" aria-label="<?= e($outcomeSummary) ?>"><?= e($outcomeSummary) ?></canvas></div>
                 <div class="analysis-card chart-card wide-analysis"><h3>Monthly Applications</h3><canvas id="monthlyApplicationsChart" aria-label="Monthly adoption applications line graph"></canvas></div>
-                <div class="analysis-card wide-analysis"><h3>Most Adopted Pets</h3><div class="admin-table-scroll adoption-summary" tabindex="0" role="region" aria-label="Most adopted pets"><table class="mini-table"><thead><tr><th>Pet</th><th>Type</th><th>Gender</th><th>Approved/Completed</th></tr></thead><tbody><?php foreach ($mostAdoptedRows as $row): ?><tr><td><strong><?= e($row['name']) ?></strong><br><?= e($row['breed']) ?></td><td><?= e($row['type']) ?></td><td><?= e($row['gender']) ?></td><td><?= (int) $row['total'] ?></td></tr><?php endforeach; ?></tbody></table></div></div>
+                <div class="analysis-card wide-analysis"><h3>Most Adopted Pets</h3><div class="admin-table-scroll adoption-summary" tabindex="0" role="region" aria-label="Most adopted pets"><table class="mini-table"><thead><tr><th>Pet</th><th>Type</th><th>Gender</th><th>Completed</th></tr></thead><tbody><?php foreach ($mostAdoptedRows as $row): ?><tr><td><strong><?= e($row['name']) ?></strong><br><?= e($row['breed']) ?></td><td><?= e($row['type']) ?></td><td><?= e($row['gender']) ?></td><td><?= (int) $row['total'] ?></td></tr><?php endforeach; ?></tbody></table></div></div>
             </div>
         </section>
 
@@ -459,7 +475,11 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                         <label>Gender<select name="gender" required><?php foreach (['Male','Female','Unknown'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['gender'] ?? 'Unknown') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
                         <label>Age<input type="text" name="age" value="<?= e($editPet['age'] ?? '') ?>" required></label>
                         <label>Size<select name="size" required><?php foreach (['Small','Medium','Large'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['size'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
-                        <label>Status<select name="status" required><?php foreach ($petStatusOptions as $option): ?><option value="<?= $option ?>" <?= ($editPet['status'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
+                        <?php if (($editPet['status'] ?? '') === 'Reserved'): ?>
+                            <label>Status<input value="Reserved" readonly><input type="hidden" name="status" value="Pending"></label>
+                        <?php else: ?>
+                            <label>Status<select name="status" required><?php foreach ($petStatusOptions as $option): ?><option value="<?= $option ?>" <?= ($editPet['status'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
+                        <?php endif; ?>
                         <label>Intake/Rescue Date<input type="date" name="intake_date" value="<?= e($editPet['intake_date'] ?? '') ?>"></label>
                     </div>
                 </fieldset>
@@ -522,7 +542,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                         $badgeClass = strtolower(str_replace(' ', '-', $request['status']));
                         ?>
                         <?php if ($queuePosition === 1): ?>
-                            <h4 class="queue-heading"><?= e($request['pet_name']) ?> <span><?= $queueCounts[(int) $request['pet_id']] ?> in queue</span></h4>
+                            <h4 class="queue-heading"><?= e($request['pet_name']) ?> <span><?= $queueCounts[(int) $request['pet_id']] ?> <?= $request['pet_status'] === 'Reserved' ? 'on waitlist' : 'in queue' ?></span></h4>
                         <?php endif; ?>
                         <article class="request-row" aria-labelledby="request-name-<?= $requestId ?>">
                             <div class="request-summary">
@@ -534,16 +554,19 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                                 <p><?= e($request['pet_name']) ?> &middot; <?= e($request['type']) ?> &middot; <?= e($request['breed']) ?></p>
                                 <button class="screening-open" type="button" data-screening="screening-<?= $requestId ?>" aria-haspopup="dialog">View details</button>
                             </div>
+                            <?php if ($request['status'] !== 'Completed'): ?>
                             <div class="decision-form" data-decision-id="<?= $requestId ?>">
                                 <label for="request-status-<?= $requestId ?>">Decision</label>
                                 <select id="request-status-<?= $requestId ?>">
                                     <?php foreach ($statusOptions as $option): ?>
+                                        <?php if ($option === 'Completed' && $request['status'] !== 'Approved') continue; ?>
                                         <option value="<?= $option ?>" <?= $request['status'] === $option ? 'selected' : '' ?>><?= $option ?></option>
                                     <?php endforeach; ?>
                                 </select>
                                 <label for="request-notes-<?= $requestId ?>">Admin notes</label>
                                 <textarea id="request-notes-<?= $requestId ?>" rows="2"><?= e($request['admin_notes'] ?? '') ?></textarea>
                             </div>
+                            <?php endif; ?>
                             <dialog id="screening-<?= $requestId ?>" class="screening-dialog" aria-labelledby="screening-title-<?= $requestId ?>">
                                 <div class="screening-header">
                                     <div><h3 id="screening-title-<?= $requestId ?>">Application details</h3><p><?= e($request['user_name']) ?> &middot; <?= e($request['pet_name']) ?></p></div>
@@ -625,9 +648,8 @@ decisionForm.addEventListener('submit', (event) => {
         event.preventDefault();
         return;
     }
-    const selected = ["Approved", "Completed"];
-    if (changes.some(({ status, initialStatus }) => selected.includes(status.value) && !selected.includes(initialStatus))
-        && !window.confirm("Selecting an adopter will reject the remaining applications for that pet and notify those applicants by email. Save decisions?")) {
+    if (changes.some(({ status, initialStatus }) => status.value === "Completed" && initialStatus !== "Completed")
+        && !window.confirm("Completing an adoption closes its waitlist, rejects the remaining applicants, and sends them an email. Save decisions?")) {
         event.preventDefault();
         return;
     }

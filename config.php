@@ -131,6 +131,14 @@ function initializePetPointTables(mysqli $conn): void
     ensureColumn($conn, 'adoption_applications', 'terms_accepted', "terms_accepted TINYINT(1) NOT NULL DEFAULT 0 AFTER care_plan");
     ensureColumn($conn, 'adoption_applications', 'privacy_consent', "privacy_consent TINYINT(1) NOT NULL DEFAULT 0 AFTER terms_accepted");
 
+    // Older approvals were saved as Adopted. Relabel only unfinished approvals.
+    $legacyReservations = "p.status = 'Adopted'
+        AND EXISTS (SELECT 1 FROM adoption_applications aa WHERE aa.pet_id = p.id AND aa.status = 'Approved')
+        AND NOT EXISTS (SELECT 1 FROM adoption_applications aa WHERE aa.pet_id = p.id AND aa.status = 'Completed')";
+    if ($conn->query("SELECT 1 FROM pets p WHERE {$legacyReservations} LIMIT 1")->num_rows > 0) {
+        $conn->query("UPDATE pets p SET status = 'Reserved' WHERE {$legacyReservations}");
+    }
+
     $conn->query("
         CREATE TABLE IF NOT EXISTS adoption_id_proofs (
             application_id INT NOT NULL PRIMARY KEY,

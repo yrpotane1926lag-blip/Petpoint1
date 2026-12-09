@@ -79,7 +79,7 @@ document.querySelectorAll("[data-open-details]").forEach((button) => {
         detailsAdoptButton.dataset.petId = button.dataset.petId;
         detailsAdoptButton.dataset.petName = button.dataset.name;
         detailsAdoptButton.disabled = !canApply || inQueue;
-        detailsAdoptButton.textContent = !canApply ? "Not Available" : inQueue ? "In Queue"
+        detailsAdoptButton.textContent = !canApply ? (button.dataset.status === "Reserved" ? "Reserved" : "Not Available") : inQueue ? "In Queue"
             : button.dataset.status === "Pending" ? "Join Queue" : "Adopt Me!";
         document.querySelector("#detailsAdoptHint").textContent = !canApply
             ? "This pet is not accepting applications."
