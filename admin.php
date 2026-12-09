@@ -10,6 +10,59 @@ if (!isset($_SESSION['email']) || ($_SESSION['role'] ?? '') !== 'ADMIN') {
 
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 function resultRows($result): array { $rows = []; if ($result) { while ($row = $result->fetch_assoc()) { $rows[] = $row; } } return $rows; }
+
+const ADMIN_PAGE_SIZE = 10;
+
+function adminListResult(mysqli $conn, string $sql, array $params): mysqli_result
+{
+    $stmt = $conn->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->get_result();
+}
+
+function adminSearchTerm(string $query): string
+{
+    return '%' . strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+}
+
+function adminPageCount(int $total): int
+{
+    return max(1, (int) ceil($total / ADMIN_PAGE_SIZE));
+}
+
+function adminListUrl(array $query, string $section, array $changes = []): string
+{
+    return 'admin.php?' . http_build_query(array_replace($query, $changes)) . '#' . $section;
+}
+
+function renderAdminPagination(array $query, string $section, string $pageKey, int $total, string $unit): void
+{
+    $page = $query[$pageKey];
+    $pages = adminPageCount($total);
+    $first = $total ? ($page - 1) * ADMIN_PAGE_SIZE + 1 : 0;
+    $last = min($page * ADMIN_PAGE_SIZE, $total);
+    ?>
+    <nav class="list-pagination" aria-label="<?= e(ucfirst($unit)) ?> pagination">
+        <span>Showing <?= $first ?>–<?= $last ?> of <?= $total ?> <?= e($unit) ?></span>
+        <?php if ($pages > 1): ?>
+            <div class="list-page-links">
+                <?php if ($page > 1): ?><a href="<?= e(adminListUrl($query, $section, [$pageKey => $page - 1])) ?>" rel="prev">Previous</a><?php endif; ?>
+                <span>Page <?= $page ?> of <?= $pages ?></span>
+                <?php if ($page < $pages): ?><a href="<?= e(adminListUrl($query, $section, [$pageKey => $page + 1])) ?>" rel="next">Next</a><?php endif; ?>
+            </div>
+        <?php endif; ?>
+    </nav>
+    <?php
+}
+
+$listQuery = [
+    'request_tab' => is_string($_GET['request_tab'] ?? null) ? $_GET['request_tab'] : 'queue',
+    'request_q' => is_string($_GET['request_q'] ?? null) ? trim($_GET['request_q']) : '',
+    'request_page' => filter_var($_GET['request_page'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1,
+    'user_q' => is_string($_GET['user_q'] ?? null) ? trim($_GET['user_q']) : '',
+    'user_page' => filter_var($_GET['user_page'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1,
+];
+
 function logAdminActivity(mysqli $conn, string $action, string $details = ''): void
 {
     $adminEmail = $_SESSION['email'] ?? 'unknown';
@@ -300,7 +353,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         $_SESSION['decision_flash'] = $flash;
-        header('Location: admin.php#requests');
+        header('Location: ' . adminListUrl($listQuery, 'requests'));
         exit();
     }
 
@@ -331,7 +384,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    header("Location: admin.php");
+    header('Location: ' . (isset($_POST['update_user']) || isset($_POST['delete_user'])
+        ? adminListUrl($listQuery, 'users') : 'admin.php'));
     exit();
 }
 
@@ -347,7 +401,26 @@ if (isset($_GET['edit_pet'])) {
 }
 
 $pets = $conn->query("SELECT * FROM pets ORDER BY created_at DESC");
-$applications = $conn->query("SELECT aa.*, p.name AS pet_name, p.type, p.breed, p.status AS pet_status,
+$requestTabs = ['queue' => 'Queues & Waitlists', 'Approved' => 'Approved', 'Completed' => 'Completed', 'Rejected' => 'Rejected'];
+$requestTab = array_key_exists($listQuery['request_tab'], $requestTabs) ? $listQuery['request_tab'] : 'queue';
+$listQuery['request_tab'] = $requestTab;
+$inQueue = $requestTab === 'queue';
+$requestWhere = $inQueue ? "aa.status IN ('Pending', 'Under Review')" : "aa.status = ?";
+$requestParams = $inQueue ? [] : [$requestTab];
+$requestFilter = $requestWhere;
+if ($listQuery['request_q'] !== '') {
+    $term = adminSearchTerm($listQuery['request_q']);
+    $requestFilter .= " AND (p.name LIKE ? ESCAPE '!' OR aa.user_name LIKE ? ESCAPE '!')";
+    array_push($requestParams, $term, $term);
+}
+$queuePetTotal = (int) $conn->query("SELECT COUNT(DISTINCT pet_id) FROM adoption_applications WHERE status IN ('Pending', 'Under Review')")->fetch_row()[0];
+$countExpression = $inQueue ? 'COUNT(DISTINCT aa.pet_id)' : 'COUNT(*)';
+$requestTotal = (int) adminListResult($conn, "SELECT {$countExpression} FROM adoption_applications aa JOIN pets p ON p.id = aa.pet_id WHERE {$requestFilter}", $requestParams)->fetch_row()[0];
+$requestPage = min($listQuery['request_page'], adminPageCount($requestTotal));
+$listQuery['request_page'] = $requestPage;
+$requestOffset = ($requestPage - 1) * ADMIN_PAGE_SIZE;
+$pageSize = ADMIN_PAGE_SIZE;
+$applicationSelect = "SELECT aa.*, p.name AS pet_name, p.type, p.breed, p.status AS pet_status,
     EXISTS (SELECT 1 FROM adoption_id_proofs proof WHERE proof.application_id = aa.id) AS has_id_proof,
     (SELECT COUNT(*)
      FROM adoption_applications prior
@@ -361,26 +434,41 @@ $applications = $conn->query("SELECT aa.*, p.name AS pet_name, p.type, p.breed, 
        AND prior.id <> aa.id
        AND prior.status = 'Completed') AS previous_adoption_history
     FROM adoption_applications aa
-    JOIN pets p ON p.id = aa.pet_id
-    ORDER BY p.name, p.id, aa.created_at, aa.id");
-$applicationGroups = [
-    'queue' => ['title' => 'Adoption Queues and Waitlists', 'id' => 'pending-requests', 'rows' => []],
-    'Approved' => ['title' => 'Approved Requests', 'id' => 'approved-requests', 'rows' => []],
-    'Completed' => ['title' => 'Completed Adoptions', 'id' => 'completed-requests', 'rows' => []],
-    'Rejected' => ['title' => 'Rejected Requests', 'id' => 'other-requests', 'rows' => []],
-];
-$queueCounts = [];
-while ($application = $applications->fetch_assoc()) {
-    if (in_array($application['status'], ['Pending', 'Under Review'], true)) {
-        $id = (int) $application['pet_id'];
-        $queueCounts[$id] = ($queueCounts[$id] ?? 0) + 1;
-        $application['queue_position'] = $queueCounts[$id];
-        $applicationGroups['queue']['rows'][] = $application;
-    } elseif (isset($applicationGroups[$application['status']])) {
-        $applicationGroups[$application['status']]['rows'][] = $application;
+    JOIN pets p ON p.id = aa.pet_id";
+$requestBatches = [];
+if ($inQueue) {
+    $petIds = array_column(resultRows(adminListResult($conn,
+        "SELECT DISTINCT p.id, p.name FROM adoption_applications aa JOIN pets p ON p.id = aa.pet_id
+        WHERE {$requestFilter} ORDER BY p.name, p.id LIMIT {$pageSize} OFFSET {$requestOffset}", $requestParams)), 'id');
+    if ($petIds) {
+        $placeholders = implode(',', array_fill(0, count($petIds), '?'));
+        $queueRows = adminListResult($conn, "{$applicationSelect} WHERE {$requestWhere} AND p.id IN ({$placeholders})
+            ORDER BY p.name, p.id, aa.created_at, aa.id", $petIds);
+        while ($application = $queueRows->fetch_assoc()) {
+            $requestBatches[(int) $application['pet_id']][] = $application;
+        }
+    }
+} else {
+    $requestRows = resultRows(adminListResult($conn, "{$applicationSelect} WHERE {$requestFilter}
+        ORDER BY aa.created_at DESC, aa.id DESC LIMIT {$pageSize} OFFSET {$requestOffset}", $requestParams));
+    if ($requestRows) {
+        $requestBatches[] = $requestRows;
     }
 }
-$users = $conn->query("SELECT id, name, email, role, phone, address, created_at FROM users ORDER BY created_at DESC");
+
+$userWhere = '';
+$userParams = [];
+if ($listQuery['user_q'] !== '') {
+    $term = adminSearchTerm($listQuery['user_q']);
+    $userWhere = " WHERE (name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!')";
+    $userParams = [$term, $term];
+}
+$userTotal = (int) adminListResult($conn, "SELECT COUNT(*) FROM users{$userWhere}", $userParams)->fetch_row()[0];
+$userPage = min($listQuery['user_page'], adminPageCount($userTotal));
+$listQuery['user_page'] = $userPage;
+$userOffset = ($userPage - 1) * ADMIN_PAGE_SIZE;
+$users = adminListResult($conn, "SELECT id, name, email, role, phone, created_at FROM users{$userWhere}
+    ORDER BY created_at DESC, id DESC LIMIT {$pageSize} OFFSET {$userOffset}", $userParams);
 $activityRows = resultRows($conn->query("SELECT * FROM admin_activity_log ORDER BY created_at DESC LIMIT 25"));
 
 $totalPets = (int) ($conn->query("SELECT COUNT(*) AS total FROM pets")->fetch_assoc()['total'] ?? 0);
@@ -522,7 +610,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
         <section class="table-container" id="requests">
             <div class="request-toolbar">
                 <h2>Adoption Requests</h2>
-                <form method="post" id="bulk-decisions">
+                <form method="post" id="bulk-decisions" action="<?= e(adminListUrl($listQuery, 'requests')) ?>">
                     <input type="hidden" name="decision_csrf" value="<?= e($_SESSION['decision_csrf']) ?>">
                     <input type="hidden" name="decisions" value="{}">
                     <input type="hidden" name="save_decisions" value="1">
@@ -531,19 +619,41 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                 </form>
             </div>
             <?php if ($decisionFlash !== ''): ?><p class="decision-feedback" role="status"><?= e($decisionFlash) ?></p><?php endif; ?>
-            <?php foreach ($applicationGroups as $group): ?>
-                <section class="application-group" id="<?= e($group['id']) ?>">
-                    <h3><?= e($group['title']) ?><span class="application-group-count"><?= count($group['rows']) ?></span></h3>
-                    <?php if (!$group['rows']): ?><p class="application-group-empty">No requests in this group.</p><?php endif; ?>
-                    <?php foreach ($group['rows'] as $request): ?>
+            <nav class="request-tabs" aria-label="Application status">
+                <?php foreach ($requestTabs as $value => $label): ?>
+                    <a href="<?= e(adminListUrl($listQuery, 'requests', ['request_tab' => $value, 'request_page' => 1])) ?>" <?= $requestTab === $value ? 'aria-current="page"' : '' ?>>
+                        <?= e($label) ?><span class="application-group-count"><?= $value === 'queue' ? $queuePetTotal : ($applicationCounts[$value] ?? 0) ?><?= $value === 'queue' ? ' pets' : '' ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </nav>
+            <form method="get" action="admin.php#requests" class="admin-list-search" role="search" aria-label="Search adoption requests">
+                <?php foreach (array_diff_key($listQuery, ['request_q' => true, 'request_page' => true]) as $key => $value): ?>
+                    <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $value) ?>">
+                <?php endforeach; ?>
+                <label for="request-search">Search requests</label>
+                <div class="list-search-controls">
+                    <input type="search" id="request-search" name="request_q" placeholder="Pet or applicant name" value="<?= e($listQuery['request_q']) ?>">
+                    <button type="submit" class="btn-add">Search</button>
+                    <?php if ($listQuery['request_q'] !== ''): ?><a href="<?= e(adminListUrl($listQuery, 'requests', ['request_q' => '', 'request_page' => 1])) ?>">Clear search</a><?php endif; ?>
+                </div>
+            </form>
+            <section class="application-group" aria-label="<?= e($requestTabs[$requestTab]) ?>">
+                <?php if (!$requestBatches): ?><p class="application-group-empty">No matching requests in this view.</p><?php endif; ?>
+                <?php foreach ($requestBatches as $batch): ?>
+                    <?php if ($inQueue): ?>
+                        <details class="request-queue">
+                            <summary class="queue-heading">
+                                <strong><?= e($batch[0]['pet_name']) ?></strong>
+                                <span><?= count($batch) ?> <?= $batch[0]['pet_status'] === 'Reserved' ? 'on waitlist' : 'in queue' ?></span>
+                            </summary>
+                            <div class="queue-requests">
+                    <?php endif; ?>
+                    <?php foreach ($batch as $index => $request): ?>
                         <?php
                         $requestId = (int) $request['id'];
-                        $queuePosition = $request['queue_position'] ?? null;
+                        $queuePosition = $inQueue ? $index + 1 : null;
                         $badgeClass = strtolower(str_replace(' ', '-', $request['status']));
                         ?>
-                        <?php if ($queuePosition === 1): ?>
-                            <h4 class="queue-heading"><?= e($request['pet_name']) ?> <span><?= $queueCounts[(int) $request['pet_id']] ?> <?= $request['pet_status'] === 'Reserved' ? 'on waitlist' : 'in queue' ?></span></h4>
-                        <?php endif; ?>
                         <article class="request-row" aria-labelledby="request-name-<?= $requestId ?>">
                             <div class="request-summary">
                                 <div class="request-meta">
@@ -615,11 +725,58 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                             </dialog>
                         </article>
                     <?php endforeach; ?>
-                </section>
-            <?php endforeach; ?>
+                    <?php if ($inQueue): ?></div></details><?php endif; ?>
+                <?php endforeach; ?>
+            </section>
+            <?php renderAdminPagination($listQuery, 'requests', 'request_page', $requestTotal, $inQueue ? 'pets' : 'requests'); ?>
         </section>
 
-        <section class="table-container" id="users"><h2>User Management</h2><div class="admin-table-scroll user-listings" tabindex="0" role="region" aria-label="User management"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th>Registered</th><th>Actions</th></tr></thead><tbody><?php while ($user = $users->fetch_assoc()): ?><tr><form method="post"><td><input type="text" name="name" value="<?= e($user['name']) ?>" required></td><td><input type="email" name="email" value="<?= e($user['email']) ?>" required></td><td><select name="role"><option value="USER" <?= strtoupper($user['role']) === 'USER' ? 'selected' : '' ?>>USER</option><option value="ADMIN" <?= strtoupper($user['role']) === 'ADMIN' ? 'selected' : '' ?>>ADMIN</option></select></td><td><?= e($user['phone'] ?? '') ?></td><td><?= e($user['created_at']) ?></td><td class="table-actions"><input type="hidden" name="user_id" value="<?= (int) $user['id'] ?>"><button class="btn-edit" type="submit" name="update_user">Save</button><button class="btn-delete" type="submit" name="delete_user" onclick="return confirm('Delete this user?');" <?= $user['email'] === $_SESSION['email'] ? 'disabled' : '' ?>>Delete</button></td></form></tr><?php endwhile; ?></tbody></table></div></section>
+        <section class="table-container" id="users">
+            <h2>User Management</h2>
+            <form method="get" action="admin.php#users" class="admin-list-search" role="search" aria-label="Search user accounts">
+                <?php foreach (array_diff_key($listQuery, ['user_q' => true, 'user_page' => true]) as $key => $value): ?>
+                    <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $value) ?>">
+                <?php endforeach; ?>
+                <label for="user-search">Search accounts</label>
+                <div class="list-search-controls">
+                    <input type="search" id="user-search" name="user_q" placeholder="Name or email" value="<?= e($listQuery['user_q']) ?>">
+                    <button type="submit" class="btn-add">Search</button>
+                    <?php if ($listQuery['user_q'] !== ''): ?><a href="<?= e(adminListUrl($listQuery, 'users', ['user_q' => '', 'user_page' => 1])) ?>">Clear search</a><?php endif; ?>
+                </div>
+            </form>
+            <?php if ($users->num_rows): ?>
+                <div class="admin-table-scroll user-listings" tabindex="0" role="region" aria-label="User management">
+                    <table>
+                        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th><th>Registered</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            <?php while ($user = $users->fetch_assoc()): ?>
+                                <?php $userFormId = 'user-form-' . (int) $user['id']; ?>
+                                <tr>
+                                    <td><input form="<?= $userFormId ?>" type="text" name="name" aria-label="Name" value="<?= e($user['name']) ?>" required></td>
+                                    <td><input form="<?= $userFormId ?>" type="email" name="email" aria-label="Email" value="<?= e($user['email']) ?>" required></td>
+                                    <td><select form="<?= $userFormId ?>" name="role" aria-label="Role">
+                                        <option value="USER" <?= strtoupper($user['role']) === 'USER' ? 'selected' : '' ?>>USER</option>
+                                        <option value="ADMIN" <?= strtoupper($user['role']) === 'ADMIN' ? 'selected' : '' ?>>ADMIN</option>
+                                    </select></td>
+                                    <td><?= e($user['phone'] ?? '') ?></td>
+                                    <td><?= e($user['created_at']) ?></td>
+                                    <td class="table-actions">
+                                        <form id="<?= $userFormId ?>" method="post" action="<?= e(adminListUrl($listQuery, 'users')) ?>">
+                                            <input type="hidden" name="user_id" value="<?= (int) $user['id'] ?>">
+                                            <button class="btn-edit" type="submit" name="update_user">Save</button>
+                                            <button class="btn-delete" type="submit" name="delete_user" formnovalidate onclick="return confirm('Delete this user?');" <?= $user['email'] === $_SESSION['email'] ? 'disabled' : '' ?>>Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endwhile; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <p class="application-group-empty">No accounts match your search.</p>
+            <?php endif; ?>
+            <?php renderAdminPagination($listQuery, 'users', 'user_page', $userTotal, 'accounts'); ?>
+        </section>
     </main>
 </div>
 <script>
@@ -633,8 +790,17 @@ const decisionRows = Array.from(document.querySelectorAll('[data-decision-id]'),
 });
 const hasEdits = ({ status, notes, initialStatus, initialNotes }) =>
     status.value !== initialStatus || notes.value !== initialNotes;
+function warnUnsavedDecisions(event) {
+    event.preventDefault();
+    event.returnValue = true;
+}
 function updateSaveDecisions() {
     const count = decisionRows.filter(hasEdits).length;
+    if (count) {
+        window.addEventListener('beforeunload', warnUnsavedDecisions);
+    } else {
+        window.removeEventListener('beforeunload', warnUnsavedDecisions);
+    }
     saveDecisions.disabled = count === 0;
     pendingDecisions.textContent = count ? `${count} unsaved ${count === 1 ? 'decision' : 'decisions'}` : '';
 }
@@ -655,6 +821,7 @@ decisionForm.addEventListener('submit', (event) => {
     }
     decisionForm.elements.decisions.value = JSON.stringify(Object.fromEntries(changes.map(({ id, status, notes }) =>
         [id, { status: status.value, notes: notes.value }])));
+    window.removeEventListener('beforeunload', warnUnsavedDecisions);
     saveDecisions.disabled = true;
 });
 window.addEventListener('pageshow', updateSaveDecisions);
