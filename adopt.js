@@ -7,6 +7,9 @@ if (menuOpenButton && menuCloseButton) {
     });
 
     menuCloseButton.addEventListener("click", () => menuOpenButton.click());
+    document.querySelectorAll(".navbar .nav-menu .nav-link").forEach((link) => {
+        link.addEventListener("click", () => document.body.classList.remove("show-mobile-menu"));
+    });
 }
 
 const adoptModal = document.querySelector("#adoptModal");
@@ -51,7 +54,6 @@ document.querySelectorAll(".open-contact-modal").forEach((link) => {
     link.addEventListener("click", (event) => {
         event.preventDefault();
         openModal(contactModal);
-        document.body.classList.remove("show-mobile-menu");
     });
 });
 

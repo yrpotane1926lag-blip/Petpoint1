@@ -341,10 +341,10 @@ unset($_SESSION['flash_message']);
         <nav class="navbar section-content">
             <a href="index.php" class="nav-logo"><h2 class="logo-text"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</h2></a>
             <ul class="nav-menu">
-                <button id="menu-close-button" class="fas fa-times"></button>
+                <button id="menu-close-button" class="fas fa-times" type="button" aria-label="Close menu"></button>
                 <li class="nav-item"><a href="index.php#home" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Home</a></li>
                 <li class="nav-item"><a href="index.php#about" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>About</a></li>
-                <li class="nav-item"><a href="#pets" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Pets</a></li>
+                <li class="nav-item"><a href="#pets" class="nav-link" aria-current="page"><span class="nav-paw" aria-hidden="true">🐾</span>Pets</a></li>
                 <li class="nav-item"><a href="profile.php" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>My Profile</a></li>
                 <li class="nav-item"><a href="terms.php" class="nav-link open-policy-modal"><span class="nav-paw" aria-hidden="true">🐾</span>Terms</a></li>
                 <li class="nav-item"><a href="#contact" class="nav-link open-contact-modal"><span class="nav-paw" aria-hidden="true">🐾</span>Contact Us</a></li>
@@ -359,7 +359,7 @@ unset($_SESSION['flash_message']);
                     <a href="admin.php" class="admin-shortcut" title="Admin Dashboard"><i class="uil uil-setting"></i></a>
                 <?php endif; ?>
             </div>
-            <button id="menu-open-button" class="fas fa-bars"></button>
+            <button id="menu-open-button" class="fas fa-bars" type="button" aria-label="Open menu"></button>
         </nav>
     </header>
 

@@ -127,7 +127,7 @@ header .navbar {
 .navbar .nav-logo { flex: none; }
 .nav-paw { margin-inline-end: 0.3em; }
 
-.navbar .nav-menu .nav-link:hover {
+.navbar .nav-menu .nav-link:is(:hover, :active, :focus-visible, [aria-current="page"]) {
     color: var(--primary-color);
     background: var(--secondary-color);
 }
@@ -696,6 +696,7 @@ form button[type="submit"] { /* login */
         top: 0;
         height: 100%;
         width: 100%;
+        z-index: 1;
         backdrop-filter: blur(5px);
         background: rgba(0, 0, 0, 0.2);
      }
@@ -719,6 +720,7 @@ form button[type="submit"] { /* login */
         display: block;
         position: fixed;
         top: 0;
+        z-index: 2;
         left: -300px;
         width: min(300px, 100%);
         height: 100%;

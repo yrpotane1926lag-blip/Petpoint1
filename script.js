@@ -8,6 +8,9 @@ menuOpenButton.addEventListener("click", () => {
 
 // close menu
 menuCloseButton.addEventListener("click",() => menuOpenButton.click());
+document.querySelectorAll(".navbar .nav-menu .nav-link").forEach((link) => {
+    link.addEventListener("click", () => document.body.classList.remove("show-mobile-menu"));
+});
 
 // login/Signup
 const loginTriggers = document.querySelectorAll(".login-btn, [data-open-login]");
@@ -97,7 +100,6 @@ document.querySelectorAll(".open-contact-modal").forEach((link) => {
         event.preventDefault();
         contactModal?.classList.add("is-open");
         contactModal?.setAttribute("aria-hidden", "false");
-        document.body.classList.remove("show-mobile-menu");
     });
 });
 function closeContactModal() {

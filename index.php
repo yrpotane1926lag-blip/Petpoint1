@@ -62,7 +62,7 @@ function isActiveForm($formName, $activeForm) {
                 <h2 class="logo-text"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</h2>
             </a>
             <ul class="nav-menu">
-                <button id="menu-close-button" class="fas fa-times"></button>
+                <button id="menu-close-button" class="fas fa-times" type="button" aria-label="Close menu"></button>
 
                 <li class="nav-item">
                     <a href="#home" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Home</a>
@@ -92,7 +92,7 @@ function isActiveForm($formName, $activeForm) {
                     <i class="fa-regular fa-circle-user" aria-hidden="true"></i>
                 </a>
             <?php endif; ?>
-            <button id="menu-open-button" class="fas fa-bars"></button>
+            <button id="menu-open-button" class="fas fa-bars" type="button" aria-label="Open menu"></button>
         </nav>
     </header>
     <!--Popup From-->
