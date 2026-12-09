@@ -1261,7 +1261,6 @@ header .navbar {
     .details-adopt-button { flex-basis: auto; width: 100%; min-height: 46px; }
 }
 
-.pet-browse-page { background: #f7f4f1; }
 .pet-browse-page > header { position: sticky; top: 0; }
 .pet-browse-page .adoption-section { padding-top: 0; }
 #pet-search { scroll-margin-top: 90px; }
@@ -1272,8 +1271,8 @@ header .navbar {
     align-items: center;
     min-height: 218px;
     overflow: hidden;
-    background: #49252c;
-    color: #fff;
+    background: var(--secondary-color);
+    color: var(--primary-color);
 }
 
 .pets-banner-photo {
@@ -1298,7 +1297,7 @@ header .navbar {
 }
 
 .pets-banner h1 { font-size: 2rem; line-height: 1.2; }
-.pets-banner p { margin-top: 8px; color: #fff3e5; }
+.pets-banner p { margin-top: 8px; }
 
 .pet-search-band {
     background: #fff;
