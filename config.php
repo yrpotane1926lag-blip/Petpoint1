@@ -82,7 +82,7 @@ function initializePetPointTables(mysqli $conn): void
             spayed_neutered VARCHAR(20) NOT NULL DEFAULT 'Unknown',
             special_needs TEXT NULL,
             intake_date DATE NULL,
-            vaccinated TINYINT(1) NOT NULL DEFAULT 0,
+            vaccinated TINYINT(1) NULL DEFAULT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ");
@@ -93,6 +93,10 @@ function initializePetPointTables(mysqli $conn): void
     ensureColumn($conn, 'pets', 'spayed_neutered', "spayed_neutered VARCHAR(20) NOT NULL DEFAULT 'Unknown' AFTER compatibility");
     ensureColumn($conn, 'pets', 'special_needs', "special_needs TEXT NULL AFTER spayed_neutered");
     ensureColumn($conn, 'pets', 'intake_date', "intake_date DATE NULL AFTER special_needs");
+    $vaccinationColumn = $conn->query("SHOW COLUMNS FROM pets WHERE Field = 'vaccinated'")->fetch_assoc();
+    if ($vaccinationColumn && $vaccinationColumn['Null'] === 'NO') {
+        $conn->query("ALTER TABLE pets MODIFY COLUMN vaccinated TINYINT(1) NULL DEFAULT NULL");
+    }
 
     $conn->query("
         CREATE TABLE IF NOT EXISTS adoption_applications (
@@ -278,5 +282,63 @@ function initializePetPointTables(mysqli $conn): void
     }
 }
 
+function petVaccinationLabel($vaccinated): string
+{
+    return $vaccinated === null ? 'Unknown' : ((int) $vaccinated === 1 ? 'Yes' : 'No');
+}
+
+function importPetPhotoListings(mysqli $conn): void
+{
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS petpoint_data_migrations (
+            migration_name VARCHAR(100) PRIMARY KEY
+        ) ENGINE=InnoDB
+    ");
+    $migration = '2026-12-09-pet-photo-listings';
+    $check = $conn->prepare("SELECT 1 FROM petpoint_data_migrations WHERE migration_name = ?");
+    $check->bind_param('s', $migration);
+    $check->execute();
+    if ($check->get_result()->num_rows > 0) {
+        return;
+    }
+
+    $pets = [
+        ['Fajita', 'Cat', 'fajita.jpg', 'A calico cat with a white chest and a little purple bell.'],
+        ['Pepper', 'Dog', 'gallery-2.jpg', 'A speckled gray-and-black dog with upright ears and a wide grin.'],
+        ['Cloud', 'Cat', 'gallery-4.jpg', 'A fluffy white-and-gray cat with blue eyes and one paw raised.'],
+        ['Gilly', 'Cat', 'gilly.jpg', 'An orange tabby with a white chin, pictured stretched out and lounging.'],
+        ['Mateo', 'Dog', 'mateo.jpg', 'A tan dog with pointed ears and a bright blue collar.'],
+        ['Pipo', 'Cat', 'pipo.jpg', 'A mostly white cat with darker markings and a blue collar, pictured with eyes closed.'],
+        ['Thorman', 'Dog', 'thorman.jpg', 'A black-and-tan dog with a pale chest and ears that stick out to the sides.'],
+    ];
+
+    $conn->begin_transaction();
+    try {
+        // Claim the migration in the same transaction as the inserts.
+        $claim = $conn->prepare("INSERT IGNORE INTO petpoint_data_migrations (migration_name) VALUES (?)");
+        $claim->bind_param('s', $migration);
+        $claim->execute();
+        if ($claim->affected_rows === 1) {
+            $insert = $conn->prepare("
+                INSERT INTO pets
+                    (name, type, breed, gender, age, size, image_url, status, health, backstory, pet_condition, special_needs, vaccinated)
+                SELECT ?, ?, 'Unknown', 'Unknown', 'Unknown', 'Unknown', ?, 'Available',
+                    'Not confirmed', ?, 'Not confirmed', 'Not confirmed', NULL
+                WHERE NOT EXISTS (SELECT 1 FROM pets WHERE name = ? AND type = ?)
+            ");
+            foreach ($pets as [$name, $type, $file, $description]) {
+                $image = 'img/pet-listings/' . $file;
+                $insert->bind_param('ssssss', $name, $type, $image, $description, $name, $type);
+                $insert->execute();
+            }
+        }
+        $conn->commit();
+    } catch (Throwable $exception) {
+        $conn->rollback();
+        throw $exception;
+    }
+}
+
 initializePetPointTables($conn);
+importPetPhotoListings($conn);
 ?>

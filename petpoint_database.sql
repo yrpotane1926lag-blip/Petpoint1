@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS pets (
     spayed_neutered VARCHAR(20) NOT NULL DEFAULT 'Unknown',
     special_needs TEXT NULL,
     intake_date DATE NULL,
-    vaccinated TINYINT(1) NOT NULL DEFAULT 0,
+    vaccinated TINYINT(1) NULL DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -171,7 +171,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $spayedNeutered = trim($_POST['spayed_neutered'] ?? 'Unknown');
         $specialNeeds = trim($_POST['special_needs'] ?? '');
         $intakeDate = trim($_POST['intake_date'] ?? '');
-        $vaccinated = isset($_POST['vaccinated']) ? 1 : 0;
+        $vaccinated = match ($_POST['vaccinated'] ?? '') {
+            '1' => 1,
+            '0' => 0,
+            default => null,
+        };
         $imageUrl = uploadPetImage($_FILES['pet_image'] ?? [], '');
 
         if ($id > 0) {
@@ -576,7 +580,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                         <label>Breed<input type="text" name="breed" value="<?= e($editPet['breed'] ?? '') ?>" required></label>
                         <label>Gender<select name="gender" required><?php foreach (['Male','Female','Unknown'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['gender'] ?? 'Unknown') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
                         <label>Age<input type="text" name="age" value="<?= e($editPet['age'] ?? '') ?>" required></label>
-                        <label>Size<select name="size" required><?php foreach (['Small','Medium','Large'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['size'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
+                        <label>Size<select name="size" required><?php foreach (['Unknown','Small','Medium','Large'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['size'] ?? 'Unknown') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
                         <?php if (($editPet['status'] ?? '') === 'Reserved'): ?>
                             <label>Status<input value="Reserved" readonly><input type="hidden" name="status" value="Pending"></label>
                         <?php else: ?>
@@ -597,7 +601,11 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                 <fieldset class="pet-form-section">
                     <legend>Health and care</legend>
                     <div class="pet-form-fields">
-                        <label class="checkbox-label"><input type="checkbox" name="vaccinated" <?= !empty($editPet['vaccinated']) ? 'checked' : '' ?>> Vaccinated</label>
+                        <label>Vaccination<select name="vaccinated">
+                            <option value="" <?= ($editPet['vaccinated'] ?? null) === null ? 'selected' : '' ?>>Unknown</option>
+                            <option value="1" <?= (string) ($editPet['vaccinated'] ?? '') === '1' ? 'selected' : '' ?>>Yes</option>
+                            <option value="0" <?= (string) ($editPet['vaccinated'] ?? '') === '0' ? 'selected' : '' ?>>No</option>
+                        </select></label>
                         <label>Spayed/Neutered<select name="spayed_neutered" required><?php foreach (['Yes','No','Unknown'] as $option): ?><option value="<?= $option ?>" <?= ($editPet['spayed_neutered'] ?? 'Unknown') === $option ? 'selected' : '' ?>><?= $option ?></option><?php endforeach; ?></select></label>
                         <label class="wide">Health<textarea name="health" required><?= e($editPet['health'] ?? '') ?></textarea></label>
                         <label class="wide">Condition<textarea name="pet_condition" required><?= e($editPet['pet_condition'] ?? '') ?></textarea></label>
@@ -633,7 +641,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                 </div>
             </form>
             <?php if ($pets->num_rows): ?>
-                <div class="admin-table-scroll pet-listings" tabindex="0" role="region" aria-label="Pet listings"><table><thead><tr><th>Photo</th><th>Name</th><th>Type</th><th>Breed</th><th>Gender</th><th>Size</th><th>Status</th><th>Vaccinated</th><th>Actions</th></tr></thead><tbody><?php while ($pet = $pets->fetch_assoc()): ?><tr><td><img src="<?= e($pet['image_url']) ?>" class="img-thumb" alt="<?= e($pet['name']) ?>"></td><td><strong><?= e($pet['name']) ?></strong></td><td><?= e($pet['type']) ?></td><td><?= e($pet['breed']) ?></td><td><?= e($pet['gender']) ?></td><td><?= e($pet['size']) ?></td><td><span class="badge <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span></td><td><?= $pet['vaccinated'] ? 'Yes' : 'No' ?></td><td class="table-actions"><a class="btn-edit" href="<?= e(adminListUrl($listQuery, 'pet-form', ['edit_pet' => (int) $pet['id']])) ?>">Edit</a><form method="post" action="<?= e(adminListUrl($listQuery, 'pets')) ?>" onsubmit="return confirm('Delete this pet?');"><input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>"><button class="btn-delete" type="submit" name="delete_pet">Delete</button></form></td></tr><?php endwhile; ?></tbody></table></div>
+                <div class="admin-table-scroll pet-listings" tabindex="0" role="region" aria-label="Pet listings"><table><thead><tr><th>Photo</th><th>Name</th><th>Type</th><th>Breed</th><th>Gender</th><th>Size</th><th>Status</th><th>Vaccinated</th><th>Actions</th></tr></thead><tbody><?php while ($pet = $pets->fetch_assoc()): ?><tr><td><img src="<?= e($pet['image_url']) ?>" class="img-thumb" alt="<?= e($pet['name']) ?>"></td><td><strong><?= e($pet['name']) ?></strong></td><td><?= e($pet['type']) ?></td><td><?= e($pet['breed']) ?></td><td><?= e($pet['gender']) ?></td><td><?= e($pet['size']) ?></td><td><span class="badge <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span></td><td><?= petVaccinationLabel($pet['vaccinated']) ?></td><td class="table-actions"><a class="btn-edit" href="<?= e(adminListUrl($listQuery, 'pet-form', ['edit_pet' => (int) $pet['id']])) ?>">Edit</a><form method="post" action="<?= e(adminListUrl($listQuery, 'pets')) ?>" onsubmit="return confirm('Delete this pet?');"><input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>"><button class="btn-delete" type="submit" name="delete_pet">Delete</button></form></td></tr><?php endwhile; ?></tbody></table></div>
             <?php else: ?>
                 <p class="application-group-empty"><?= $listQuery['pet_q'] === '' ? 'No pets have been added yet.' : 'No pets match your search.' ?></p>
             <?php endif; ?>
