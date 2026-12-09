@@ -17,7 +17,23 @@ const detailsModal = document.querySelector("#detailsModal");
 const detailsAdoptButton = document.querySelector("#detailsAdoptButton");
 const detailsApplicationLink = document.querySelector("#detailsApplicationLink");
 const policyModal = document.querySelector("#policyModal");
+const privacyModal = document.querySelector("#privacyModal");
 const contactModal = document.querySelector("#contactModal");
+const policyTriggers = new WeakMap();
+
+function syncOtherAnswer(select) {
+    const other = select.closest(".adoption-choice").querySelector(".adoption-other");
+    const input = other.querySelector("textarea");
+    const show = select.value === "Other";
+    other.hidden = !show;
+    input.disabled = !show;
+    input.required = show;
+}
+
+adoptModal?.querySelectorAll("[data-adoption-choice]").forEach((select) => {
+    select.addEventListener("change", () => syncOtherAnswer(select));
+    syncOtherAnswer(select);
+});
 
 document.addEventListener("click", (event) => {
     const button = event.target.closest(".profile-password-toggle");
@@ -54,6 +70,9 @@ function openModal(modal) {
 function closeModal(modal) {
     modal.classList.remove("is-open");
     modal.setAttribute("aria-hidden", "true");
+    const trigger = policyTriggers.get(modal);
+    policyTriggers.delete(modal);
+    if (trigger?.isConnected && trigger.getBoundingClientRect().width > 0) trigger.focus();
 }
 
 document.addEventListener("click", (event) => {
@@ -67,8 +86,12 @@ document.addEventListener("click", (event) => {
 
 document.querySelectorAll(".open-policy-modal").forEach((link) => {
     link.addEventListener("click", (event) => {
+        const modal = link.dataset.policy === "privacy" ? privacyModal : policyModal;
+        if (!modal) return;
         event.preventDefault();
-        openModal(policyModal);
+        policyTriggers.set(modal, link);
+        openModal(modal);
+        modal.querySelector("[data-close-modal]")?.focus();
     });
 });
 
@@ -126,6 +149,7 @@ document.addEventListener("petpoint:updated", (event) => {
     const feedback = document.querySelector(".pet-search-band .flash-message");
     if (feedback?.hasAttribute("data-application-submitted")) {
         form.reset();
+        form.querySelectorAll("[data-adoption-choice]").forEach(syncOtherAnswer);
         closeModal(adoptModal);
         feedback.scrollIntoView({ block: "nearest" });
     } else if (feedback) {
@@ -158,6 +182,7 @@ document.querySelectorAll(".modal").forEach((modal) => {
 
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-        document.querySelectorAll(".modal.is-open").forEach(closeModal);
+        const openModals = document.querySelectorAll(".modal.is-open");
+        if (openModals.length) closeModal(openModals[openModals.length - 1]);
     }
 });

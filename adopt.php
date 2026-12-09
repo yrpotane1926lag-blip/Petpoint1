@@ -4,6 +4,7 @@ require_once 'config.php';
 require_once 'mailer.php';
 require_once __DIR__ . '/phone.php';
 require_once __DIR__ . '/philippine-address.php';
+require_once __DIR__ . '/adoption-questions.php';
 
 if (!isset($_SESSION['email'])) {
     header("Location: index.php");
@@ -92,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit('Reload the application form and try again.');
         }
         $petId = (int) $_POST['pet_id'];
-        $userName = trim($_POST['user_name']);
+        $userName = is_string($_POST['user_name'] ?? null) ? trim($_POST['user_name']) : '';
         $phone = normalizePhilippineMobile(is_string($_POST['phone'] ?? null) ? $_POST['phone'] : '');
         if ($phone === null) {
             $_SESSION['flash_message'] = 'Enter the 10 digits after +63, starting with 9.';
@@ -106,20 +107,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         }
         $address = formatPhilippineAddress($addressParts);
-        $reason = trim($_POST['reason']);
-        $homeType = trim($_POST['home_type']);
-        $hasPets = trim($_POST['has_pets']);
+        $reason = adoptionQuestionAnswer($_POST, 'reason');
+        $homeType = adoptionQuestionAnswer($_POST, 'home_type');
+        $hasPets = $_POST['has_pets'] ?? '';
         $applicantAge = (int) ($_POST['applicant_age'] ?? 0);
-        $housingStatus = trim($_POST['housing_status'] ?? '');
-        $landlordPermission = trim($_POST['landlord_permission'] ?? '');
-        $householdDetails = trim($_POST['household_details'] ?? '');
-        $petExperience = trim($_POST['pet_experience'] ?? '');
-        $carePlan = trim($_POST['care_plan'] ?? '');
+        $housingStatus = adoptionQuestionAnswer($_POST, 'housing_status');
+        $landlordPermission = $_POST['landlord_permission'] ?? '';
+        $householdDetails = adoptionQuestionAnswer($_POST, 'household_details');
+        $petExperience = adoptionQuestionAnswer($_POST, 'pet_experience');
+        $carePlan = adoptionQuestionAnswer($_POST, 'care_plan');
         $termsAccepted = isset($_POST['terms_accepted']) ? 1 : 0;
         $privacyConsent = isset($_POST['privacy_consent']) ? 1 : 0;
 
-        if ($applicantAge < 18 || $applicantAge > 120 || $housingStatus === '' || $householdDetails === '' || $petExperience === '' || $carePlan === '' || !$termsAccepted || !$privacyConsent) {
-            $_SESSION['flash_message'] = 'Please complete every required adoption question and accept both agreements.';
+        if ($userName === '' || $applicantAge < 18 || $applicantAge > 120
+            || in_array(null, [$reason, $homeType, $housingStatus, $householdDetails, $petExperience, $carePlan], true)
+            || !in_array($hasPets, ['Yes', 'No'], true)
+            || !in_array($landlordPermission, ['Yes', 'No', 'Not Applicable'], true)
+            || !$termsAccepted || !$privacyConsent) {
+            $_SESSION['flash_message'] = 'Complete all required questions, add details for any Other answers, and accept both agreements.';
             header("Location: adopt.php#pets");
             exit();
         }
@@ -477,9 +482,9 @@ $addressRequired = true;
                 <fieldset class="application-section">
                     <legend>Applicant details</legend>
                     <div class="application-fields">
-                        <label class="application-wide">Full name<input type="text" name="user_name" autocomplete="name" value="<?= e($_SESSION['name'] ?? '') ?>" required></label>
-                        <label>Philippine mobile number<span class="phone-field"><span class="phone-prefix">+63</span><input type="tel" name="phone" inputmode="numeric" autocomplete="off" pattern="9[0-9]{9}" maxlength="10" placeholder="9123456789" title="Enter 10 digits starting with 9" required></span></label>
-                        <label>Age<input type="number" name="applicant_age" min="18" max="120" required></label>
+                        <label class="application-wide"><span>Full name <span class="required-mark" aria-hidden="true">*</span></span><input type="text" name="user_name" autocomplete="name" value="<?= e($_SESSION['name'] ?? '') ?>" required></label>
+                        <label><span>Philippine mobile number <span class="required-mark" aria-hidden="true">*</span></span><span class="phone-field"><span class="phone-prefix">+63</span><input type="tel" name="phone" inputmode="numeric" autocomplete="off" pattern="9[0-9]{9}" maxlength="10" placeholder="9123456789" title="Enter 10 digits starting with 9" required></span></label>
+                        <label><span>Age <span class="required-mark" aria-hidden="true">*</span></span><input type="number" name="applicant_age" min="18" max="120" required></label>
                         <?php require __DIR__ . '/address-fields.php'; ?>
                     </div>
                 </fieldset>
@@ -487,32 +492,29 @@ $addressRequired = true;
                 <fieldset class="application-section">
                     <legend>Home and household</legend>
                     <div class="application-fields">
-                        <label>Home type<select name="home_type" required><option value="">Select one</option><option value="House">House</option><option value="Apartment">Apartment</option><option value="Condo">Condo</option><option value="Other">Other</option></select></label>
-                        <label>Housing status<select name="housing_status" required><option value="">Select one</option><option value="Own">I own the home</option><option value="Rent">I rent the home</option><option value="Family">I live with family</option><option value="Other">Other</option></select></label>
-                        <label>Do you have landlord permission?<select name="landlord_permission" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option><option value="Not Applicable">Not applicable</option></select></label>
-                        <label>Do you have other pets?<select name="has_pets" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option></select></label>
-                        <label class="application-wide">Who lives in your household?<textarea name="household_details" placeholder="Example: 2 adults, 1 child age 8" required></textarea></label>
+                        <?php foreach (['home_type', 'housing_status'] as $question) require __DIR__ . '/adoption-choice.php'; ?>
+                        <label><span>Do you have landlord permission? <span class="required-mark" aria-hidden="true">*</span></span><select name="landlord_permission" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option><option value="Not Applicable">Not applicable</option></select></label>
+                        <label><span>Do you have other pets? <span class="required-mark" aria-hidden="true">*</span></span><select name="has_pets" required><option value="">Select one</option><option value="Yes">Yes</option><option value="No">No</option></select></label>
+                        <?php $question = 'household_details'; require __DIR__ . '/adoption-choice.php'; ?>
                     </div>
                 </fieldset>
 
                 <fieldset class="application-section">
                     <legend>Adoption and care plan</legend>
                     <div class="application-fields">
-                        <label class="application-wide">Why do you want to adopt this pet?<textarea name="reason" required></textarea></label>
-                        <label class="application-wide">Previous pet experience<textarea name="pet_experience" placeholder="Describe pets you have cared for before, or write None." required></textarea></label>
-                        <label class="application-wide">Daily care plan<textarea name="care_plan" placeholder="Describe feeding, exercise, grooming, and veterinary care." required></textarea></label>
+                        <?php foreach (['reason', 'pet_experience', 'care_plan'] as $question) require __DIR__ . '/adoption-choice.php'; ?>
                     </div>
                 </fieldset>
 
                 <fieldset class="application-section">
                     <legend>Identity and agreements</legend>
                     <div class="application-fields">
-                        <label class="application-wide">Proof of identity
+                        <label class="application-wide"><span>Proof of identity <span class="required-mark" aria-hidden="true">*</span></span>
                             <input type="file" name="id_proof" accept=".jpg,.jpeg,.png,.pdf" aria-describedby="id-proof-help" required>
                             <small id="id-proof-help">One valid ID, JPG, PNG, or PDF, up to 2 MB. Only authorized administrators can download it for identity verification.</small>
                         </label>
-                        <label class="consent-label application-wide"><input type="checkbox" name="terms_accepted" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Responsible Adoption Terms</a> and will provide lifelong care.</span></label>
-                        <label class="consent-label application-wide"><input type="checkbox" name="privacy_consent" value="1" required> <span>I agree to the <a href="terms.php" class="open-policy-modal">Privacy Policy</a> for adoption processing and recommendations.</span></label>
+                        <label class="consent-label application-wide"><input type="checkbox" name="terms_accepted" value="1" required> <span>I agree to the <a href="terms.php#adoption-terms" class="open-policy-modal">Responsible Adoption Terms</a> and will provide lifelong care. <span class="required-mark" aria-hidden="true">*</span></span></label>
+                        <label class="consent-label application-wide"><input type="checkbox" name="privacy_consent" value="1" required> <span>I agree to the <a href="terms.php#privacy-policy" class="open-policy-modal" data-policy="privacy">Privacy Policy</a> for adoption processing and recommendations. <span class="required-mark" aria-hidden="true">*</span></span></label>
                     </div>
                 </fieldset>
 

@@ -25,10 +25,10 @@ session_start();
             <h2>Purpose of the System</h2>
             <p>PetPoint helps users browse pets, submit adoption applications, and monitor their application status. Adoption decisions remain subject to administrator review.</p>
 
-            <h2>Responsible Adoption Agreement</h2>
+            <h2 id="adoption-terms">Responsible Adoption Agreement</h2>
             <p>Applicants agree to provide proper food, safe shelter, veterinary care, exercise, and responsible lifelong care. Applicants must provide truthful information and may not resell, abandon, or harm an adopted pet.</p>
 
-            <h2>Information We Collect</h2>
+            <h2 id="privacy-policy">Information We Collect</h2>
             <p>PetPoint collects only information needed for account creation and adoption processing, including name, email address, phone number, address, household information, and adoption questionnaire answers.</p>
 
             <h2>How Information Is Used</h2>

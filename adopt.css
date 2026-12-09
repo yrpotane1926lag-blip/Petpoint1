@@ -833,6 +833,9 @@ header .navbar {
 .application-fields :is(input, select, textarea) { min-width: 0; }
 .application-wide { grid-column: 1 / -1; }
 .application-fields small { color: #5f5555; font-weight: 400; }
+.required-mark { color: #b4232a; font-weight: 700; }
+.adoption-choice { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.modal label.adoption-other[hidden] { display: none; }
 
 .address-fields {
     display: grid;
@@ -983,6 +986,7 @@ header .navbar {
 
 .terms-page { padding-top: 118px; }
 .terms-content { padding: 30px; }
+.terms-content :is(#adoption-terms, #privacy-policy) { scroll-margin-top: 90px; }
 .terms-content h2 { margin: 26px 0 8px; color: var(--primary-color); font-size: 1.2rem; }
 .terms-content h2:first-child { margin-top: 0; }
 .terms-content p { color: #444; line-height: 1.7; }
