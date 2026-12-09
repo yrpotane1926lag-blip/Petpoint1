@@ -287,7 +287,10 @@ function isActiveForm($formName, $activeForm) {
                     <a href="mailto:yrpotane1926lag@student.fatima.edu.ph"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> yrpotane1926lag@student.fatima.edu.ph</a>
                     <a href="tel:09123456789"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> 09123456789</a>
                 </div>
-                <p class="copyright-text">© 2026 PetPoint</p>
+                <div class="footer-credits">
+                    <p class="copyright-text">© 2026 PetPoint</p>
+                    <p class="developer-credit">Developed by Yuri Ferenz Miguel R. Potane and Ivan Miguel A. Regencia</p>
+                </div>
                 <div class="social-link-list">
                     <a href="#" class="social-link"><i class="fa-brands fa-facebook"></i></a>
                     <a href="#" class="social-link"><i class="fa-brands fa-instagram"></i></a>

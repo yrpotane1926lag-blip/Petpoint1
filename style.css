@@ -660,6 +660,17 @@ form button[type="submit"] { /* login */
     transition: 0.2s ease;
 }
 
+.footer-credits {
+    display: grid;
+    gap: 4px;
+    max-width: min(100%, 32ch);
+}
+
+.footer-credits .developer-credit {
+    color: #eee5e8;
+    font-size: 0.875rem;
+}
+
 .footer-section .social-link-list {
     display: flex;
     gap: 25px;
