@@ -10,6 +10,28 @@ if (!isset($_SESSION['email'])) {
 
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 
+function profileApplicationStatus(array $application): array
+{
+    return match ($application['status']) {
+        'Pending', 'Under Review' => match ($application['pet_status']) {
+            'Reserved' => ['Waitlisted', 'pending', 'No action needed. This pet is reserved for another applicant.'],
+            'Adopted' => [$application['status'], 'pending', 'The pet has been adopted and the queue is closed. Contact PetPoint if you have questions.'],
+            default => [$application['status'], 'pending', 'No action needed. PetPoint will review your application.'],
+        },
+        'Approved' => ['Approved', 'approved', 'This pet is reserved for you. Contact PetPoint to arrange the handover.'],
+        'Completed' => ['Completed', 'approved', 'The adoption is complete. No further action is required.'],
+        'Rejected' => ['Rejected', 'rejected', 'This application is closed. You can browse other pets that are accepting applications.'],
+        default => [$application['status'], 'pending', 'Contact PetPoint for an update.'],
+    };
+}
+
+$tab = $_GET['tab'] ?? 'applications';
+if (!in_array($tab, ['applications', 'favorites', 'settings'], true)) {
+    $tab = 'applications';
+}
+$applicationView = ($_GET['status'] ?? '') === 'past' ? 'past' : 'active';
+$selectedApplication = filter_var($_GET['application'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
 $flash = $_SESSION['flash_message'] ?? '';
 unset($_SESSION['flash_message']);
 
@@ -20,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $phone = $enteredPhone === '' ? '' : (is_string($enteredPhone) ? normalizePhilippineMobile($enteredPhone) : null);
         if ($phone === null) {
             $_SESSION['flash_message'] = 'Enter the 10 digits after +63, starting with 9.';
-            header('Location: profile.php');
+            header('Location: profile.php?tab=settings');
             exit();
         }
         $address = trim($_POST['address']);
@@ -30,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute();
         $_SESSION['name'] = $name;
         $_SESSION['flash_message'] = 'Profile updated successfully.';
-        header("Location: profile.php");
+        header('Location: profile.php?tab=settings');
         exit();
     }
 
@@ -51,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $_SESSION['flash_message'] = 'Password was not changed. Check your current password and use at least 6 characters.';
         }
-        header("Location: profile.php");
+        header('Location: profile.php?tab=settings');
         exit();
     }
 
@@ -62,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->bind_param("si", $email, $petId);
         $stmt->execute();
         $_SESSION['flash_message'] = 'Favorite removed.';
-        header("Location: profile.php#favorites");
+        header('Location: profile.php?tab=favorites');
         exit();
     }
 }
@@ -81,21 +103,22 @@ $profilePhoneDigits = $normalizedProfilePhone !== null ? substr($normalizedProfi
 $profileAddress = $user['address'] ?? '';
 $createdAt = $user['created_at'] ?? 'Not available';
 
-$appStmt = $conn->prepare("SELECT aa.*, p.name AS pet_name, p.type, p.breed, p.gender, p.age, p.size, p.image_url, p.status AS pet_status, p.health, p.backstory, p.pet_condition, p.vaccinated FROM adoption_applications aa JOIN pets p ON p.id = aa.pet_id WHERE aa.user_email = ? ORDER BY aa.created_at DESC");
-$appStmt->bind_param("s", $profileEmail);
-$appStmt->execute();
-$applications = $appStmt->get_result();
-$applicationRows = [];
-$applicationIds = [];
-$pendingCount = $approvedCount = $rejectedCount = 0;
-while ($row = $applications->fetch_assoc()) {
-    $applicationRows[] = $row;
-    $applicationIds[] = (int) $row['id'];
-    if ($row['status'] === 'Pending' || $row['status'] === 'Under Review') { $pendingCount++; }
-    elseif ($row['status'] === 'Approved' || $row['status'] === 'Completed') { $approvedCount++; }
-    elseif ($row['status'] === 'Rejected') { $rejectedCount++; }
+$applicationsByView = ['active' => [], 'past' => []];
+if ($tab === 'applications') {
+    $appStmt = $conn->prepare("SELECT aa.*, p.name AS pet_name, p.type, p.breed, p.gender, p.age, p.size, p.image_url, p.status AS pet_status, p.health, p.backstory, p.pet_condition, p.vaccinated FROM adoption_applications aa JOIN pets p ON p.id = aa.pet_id WHERE aa.user_email = ? ORDER BY aa.created_at DESC, aa.id DESC");
+    $appStmt->bind_param('s', $profileEmail);
+    $appStmt->execute();
+    $applications = $appStmt->get_result();
+    while ($row = $applications->fetch_assoc()) {
+        $view = in_array($row['status'], ['Completed', 'Rejected'], true) ? 'past' : 'active';
+        $applicationsByView[$view][] = $row;
+        if ((int) $row['id'] === $selectedApplication) {
+            $applicationView = $view;
+        }
+    }
 }
-$applicationCount = count($applicationRows);
+$applicationRows = $applicationsByView[$applicationView];
+$applicationIds = array_map('intval', array_column($applicationRows, 'id'));
 
 $historyByApplication = [];
 if ($applicationIds) {
@@ -106,10 +129,13 @@ if ($applicationIds) {
     }
 }
 
-$favoritesStmt = $conn->prepare("SELECT p.* FROM favorites f JOIN pets p ON p.id = f.pet_id WHERE f.user_email = ? ORDER BY f.created_at DESC");
-$favoritesStmt->bind_param("s", $profileEmail);
-$favoritesStmt->execute();
-$favorites = $favoritesStmt->get_result();
+$favorites = [];
+if ($tab === 'favorites') {
+    $favoritesStmt = $conn->prepare("SELECT p.* FROM favorites f JOIN pets p ON p.id = f.pet_id WHERE f.user_email = ? ORDER BY f.created_at DESC");
+    $favoritesStmt->bind_param('s', $profileEmail);
+    $favoritesStmt->execute();
+    $favorites = $favoritesStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -118,6 +144,7 @@ $favorites = $favoritesStmt->get_result();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PetPoint | My Profile</title>
     <link rel="stylesheet" href="adopt.css?v=<?= filemtime(__DIR__ . '/adopt.css') ?>">
+    <link rel="stylesheet" href="profile.css?v=<?= filemtime(__DIR__ . '/profile.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
     <script src="adopt.js" defer></script>
@@ -125,19 +152,156 @@ $favorites = $favoritesStmt->get_result();
 <body>
 <header><nav class="navbar section-content"><a href="index.php" class="nav-logo"><h2 class="logo-text"><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint</h2></a><ul class="nav-menu"><button id="menu-close-button" class="fas fa-times"></button><li class="nav-item"><a href="index.php#home" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Home</a></li><li class="nav-item"><a href="adopt.php#pets" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Pets</a></li><li class="nav-item"><a href="adopt.php#contact" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Contact Us</a></li><?php if ($profileRole === 'ADMIN'): ?><li class="nav-item"><a href="admin.php" class="nav-link"><span class="nav-paw" aria-hidden="true">🐾</span>Admin</a></li><?php endif; ?></ul><div class="nav-auth"><span class="user-name"><?= e($profileName) ?></span><a href="profile.php" class="profile-shortcut" title="My Profile"><i class="uil uil-user-circle"></i></a><a href="logout.php" class="login-btn"><span class="nav-paw" aria-hidden="true">🐾</span>Logout</a></div><button id="menu-open-button" class="fas fa-bars"></button></nav></header>
 
-<main class="profile-page">
-    <?php if ($flash): ?><div class="flash-message profile-flash"><?= e($flash) ?></div><?php endif; ?>
-    <section class="profile-hero"><div class="profile-hero-main"><div class="profile-avatar"><?= e(strtoupper(substr($profileName, 0, 1))) ?></div><div><p class="profile-eyebrow">PetPoint Profile</p><h1><?= e($profileName) ?></h1><p class="profile-email"><i class="uil uil-envelope"></i><?= e($profileEmail) ?></p><span class="status-tag approved"><?= e($profileRole) ?></span></div></div><div class="profile-summary"><div><strong><?= $applicationCount ?></strong><span>Applications</span></div><div><strong><?= $pendingCount ?></strong><span>Active</span></div><div><strong><?= $approvedCount ?></strong><span>Approved</span></div><div><strong><?= $rejectedCount ?></strong><span>Rejected</span></div></div></section>
-
-    <section class="profile-grid">
-        <article class="profile-panel"><h2>Account Details</h2><dl class="profile-details-list"><div><dt>Name</dt><dd><?= e($profileName) ?></dd></div><div><dt>Email</dt><dd><?= e($profileEmail) ?></dd></div><div><dt>Phone</dt><dd><?= e($profilePhone ?: 'Not set') ?></dd></div><div><dt>Address</dt><dd><?= e($profileAddress ?: 'Not set') ?></dd></div><div><dt>Role</dt><dd><?= e($profileRole) ?></dd></div><div><dt>Registered</dt><dd><?= e($createdAt) ?></dd></div></dl><div class="profile-actions"><a href="adopt.php#pets">Browse Pets</a><?php if ($profileRole === 'ADMIN'): ?><a href="admin.php">Admin Dashboard</a><?php endif; ?></div></article>
-
-        <article class="profile-panel"><h2>Edit Profile</h2><form method="post" class="profile-form"><label>Name<input type="text" name="name" value="<?= e($profileName) ?>" required></label><label>Philippine mobile number<span class="phone-field"><span class="phone-prefix">+63</span><input type="tel" name="phone" inputmode="numeric" autocomplete="off" pattern="9[0-9]{9}" maxlength="10" placeholder="9123456789" title="Enter 10 digits starting with 9" value="<?= e($profilePhoneDigits) ?>"></span></label><label>Address<textarea name="address"><?= e($profileAddress) ?></textarea></label><button class="submit-btn" type="submit" name="update_profile">Save Profile</button></form><h2 class="profile-subtitle">Change Password</h2><form method="post" class="profile-form"><label>Current Password<input type="password" name="current_password" required></label><label>New Password<input type="password" name="new_password" minlength="6" required></label><button class="submit-btn" type="submit" name="update_password">Update Password</button></form></article>
+<main class="profile-page profile-workspace">
+    <section class="profile-hero">
+        <div class="profile-hero-main">
+            <div class="profile-avatar" aria-hidden="true"><i class="uil uil-user"></i></div>
+            <div><h1>My Profile</h1><p class="profile-email"><?= e($profileName) ?></p></div>
+        </div>
+        <a class="profile-outline-action" href="adopt.php#pets">Browse Pets</a>
     </section>
 
-    <section class="profile-panel profile-wide" id="favorites"><h2>Favorite Pets</h2><div class="favorite-grid"><?php if ($favorites->num_rows === 0): ?><p class="profile-empty">No favorite pets yet.</p><?php endif; ?><?php while ($pet = $favorites->fetch_assoc()): ?><article class="favorite-card"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>"><div><h3><?= e($pet['name']) ?></h3><p><?= e($pet['type']) ?> &bull; <?= e($pet['breed']) ?> &bull; <?= e($pet['gender']) ?></p><span class="status-tag <?= strtolower(e($pet['status'])) ?>"><?= e($pet['status']) ?></span><form method="post"><input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>"><button class="btn-delete" name="remove_favorite" type="submit">Remove</button></form></div></article><?php endwhile; ?></div></section>
+    <nav class="profile-view-nav" aria-label="Profile sections">
+        <?php foreach (['applications' => 'Applications', 'favorites' => 'Saved Pets', 'settings' => 'Account Settings'] as $key => $label): ?>
+            <a href="profile.php?tab=<?= $key ?>" <?= $tab === $key ? 'aria-current="page"' : '' ?>><?= $label ?></a>
+        <?php endforeach; ?>
+    </nav>
 
-    <section class="profile-panel profile-applications profile-wide"><h2>Adoption Applications</h2><?php if ($applicationCount === 0): ?><p class="profile-empty">No adoption applications yet.</p><?php endif; ?><?php foreach ($applicationRows as $application): ?><div class="profile-application-card" id="application-<?= (int) $application['id'] ?>"><img src="<?= e($application['image_url']) ?>" alt="<?= e($application['pet_name']) ?>"><div class="application-content"><div class="application-heading"><div><h3><?= e($application['pet_name']) ?></h3><p><?= e($application['type']) ?> &bull; <?= e($application['breed']) ?> &bull; <?= e($application['gender']) ?></p></div><span class="status-tag <?= strtolower(str_replace(' ', '-', e($application['status']))) ?>"><?= e($application['status']) ?></span></div><?php if (in_array($application['status'], ['Pending', 'Under Review'], true)): ?><p><?= match ($application['pet_status']) { 'Reserved' => 'On the waitlist while this pet is reserved.', 'Adopted' => 'Queue closed; your application remains on file.', default => 'In the adoption queue for admin review.' } ?></p><?php elseif ($application['status'] === 'Approved'): ?><p>This pet is reserved for you until the adoption is completed. Contact PetPoint to arrange the handover.</p><?php endif; ?><div class="application-details-grid"><p><strong>Age:</strong> <?= e($application['age']) ?></p><p><strong>Size:</strong> <?= e($application['size']) ?></p><p><strong>Vaccinated:</strong> <?= petVaccinationLabel($application['vaccinated']) ?></p><p><strong>Pet Status:</strong> <?= e($application['pet_status']) ?></p><p><strong>Phone:</strong> <?= e($application['phone']) ?></p><p><strong>Home Type:</strong> <?= e($application['home_type']) ?></p><p><strong>Has Pets:</strong> <?= e($application['has_pets']) ?></p><p><strong>Applied:</strong> <?= e($application['created_at']) ?></p></div><p><strong>Address:</strong> <?= e($application['address']) ?></p><p><strong>Reason:</strong> <?= e($application['reason']) ?></p><p><strong>Health:</strong> <?= e($application['health']) ?></p><p><strong>Condition:</strong> <?= e($application['pet_condition']) ?></p><p><strong>Back Story:</strong> <?= e($application['backstory']) ?></p><?php if (!empty($application['admin_notes'])): ?><p class="admin-notes"><strong>Admin Note:</strong> <?= e($application['admin_notes']) ?></p><?php endif; ?><?php if (!empty($historyByApplication[(int) $application['id']])): ?><div class="history-list"><strong>Status History</strong><?php foreach ($historyByApplication[(int) $application['id']] as $history): ?><p><?= e($history['created_at']) ?> - <?= e($history['status']) ?><?= $history['notes'] ? ': ' . e($history['notes']) : '' ?></p><?php endforeach; ?></div><?php endif; ?></div></div><?php endforeach; ?></section>
+    <?php if ($flash): ?><div class="flash-message profile-flash" role="status"><?= e($flash) ?></div><?php endif; ?>
+
+    <?php if ($tab === 'applications'): ?>
+        <section class="profile-workspace-section" aria-labelledby="profile-applications-heading">
+            <h2 id="profile-applications-heading">Adoption Applications</h2>
+            <nav class="profile-status-nav" aria-label="Application status">
+                <?php foreach (['active' => 'Active', 'past' => 'Past'] as $key => $label): ?>
+                    <a href="profile.php?status=<?= $key ?>" <?= $applicationView === $key ? 'aria-current="page"' : '' ?>>
+                        <?= $label ?> <span class="profile-tab-count"><?= count($applicationsByView[$key]) ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </nav>
+            <?php if (!$applicationRows): ?>
+                <p class="profile-empty"><?= $applicationView === 'active' ? 'No active applications.' : 'No completed or rejected applications yet.' ?></p>
+            <?php endif; ?>
+            <?php foreach ($applicationRows as $application): ?>
+                <?php
+                $applicationId = (int) $application['id'];
+                [$statusLabel, $statusClass, $nextStep] = profileApplicationStatus($application);
+                $appliedAt = strtotime($application['created_at'] ?? '');
+                $appliedDate = $appliedAt === false ? 'Date not available' : date('M j, Y', $appliedAt);
+                ?>
+                <article class="profile-application-card" id="application-<?= $applicationId ?>" aria-labelledby="application-name-<?= $applicationId ?>">
+                    <img src="<?= e($application['image_url']) ?>" alt="" loading="lazy">
+                    <div class="application-content">
+                        <div class="application-heading">
+                            <div>
+                                <h3 id="application-name-<?= $applicationId ?>"><?= e($application['pet_name']) ?></h3>
+                                <p><?= e($application['type']) ?> &bull; <?= e($application['breed']) ?> &bull; Applied <?= e($appliedDate) ?></p>
+                            </div>
+                            <span class="status-tag <?= $statusClass ?>"><?= e($statusLabel) ?></span>
+                        </div>
+                        <p class="profile-next-step"><strong>Next step:</strong> <?= e($nextStep) ?>
+                            <?php if ($application['status'] === 'Approved'): ?><a href="adopt.php#contact">Contact PetPoint</a><?php endif; ?>
+                        </p>
+                        <details class="profile-application-details" <?= $selectedApplication === $applicationId ? 'open' : '' ?>>
+                            <summary>
+                                <i class="uil uil-angle-down" aria-hidden="true"></i>
+                                <span class="profile-show-details">View Details</span>
+                                <span class="profile-hide-details">Hide Details</span>
+                            </summary>
+                            <div class="profile-expanded-details">
+                                <div class="application-details-grid">
+                                    <p><strong>Age:</strong> <?= e($application['age']) ?></p>
+                                    <p><strong>Size:</strong> <?= e($application['size']) ?></p>
+                                    <p><strong>Vaccinated:</strong> <?= petVaccinationLabel($application['vaccinated']) ?></p>
+                                    <p><strong>Pet status:</strong> <?= e($application['pet_status']) ?></p>
+                                    <p><strong>Phone:</strong> <?= e($application['phone']) ?></p>
+                                    <p><strong>Home type:</strong> <?= e($application['home_type']) ?></p>
+                                    <p><strong>Has pets:</strong> <?= e($application['has_pets']) ?></p>
+                                    <?php if (!empty($application['housing_status'])): ?><p><strong>Housing:</strong> <?= e($application['housing_status']) ?></p><?php endif; ?>
+                                    <?php if (!empty($application['landlord_permission'])): ?><p><strong>Landlord permission:</strong> <?= e($application['landlord_permission']) ?></p><?php endif; ?>
+                                </div>
+                                <p><strong>Address:</strong> <?= e($application['address']) ?></p>
+                                <p><strong>Reason for applying:</strong> <?= e($application['reason']) ?></p>
+                                <?php foreach (['household_details' => 'Household', 'pet_experience' => 'Pet experience', 'care_plan' => 'Care plan'] as $field => $label): ?>
+                                    <?php if (!empty($application[$field])): ?><p><strong><?= $label ?>:</strong> <?= e($application[$field]) ?></p><?php endif; ?>
+                                <?php endforeach; ?>
+                                <p><strong>Health:</strong> <?= e($application['health'] ?? 'Not provided') ?></p>
+                                <p><strong>Condition:</strong> <?= e($application['pet_condition'] ?? 'Not provided') ?></p>
+                                <p><strong>Backstory:</strong> <?= e($application['backstory'] ?? 'Not provided') ?></p>
+                                <?php if (!empty($application['admin_notes'])): ?>
+                                    <p class="admin-notes"><strong>Admin note:</strong> <?= e($application['admin_notes']) ?></p>
+                                <?php endif; ?>
+                                <div class="history-list">
+                                    <h4>Status History</h4>
+                                    <?php if (empty($historyByApplication[$applicationId])): ?>
+                                        <p>No status changes yet.</p>
+                                    <?php else: ?>
+                                        <?php foreach ($historyByApplication[$applicationId] as $history): ?>
+                                            <p><?= e($history['created_at']) ?> &middot; <strong><?= e($history['status']) ?></strong><?= $history['notes'] ? ': ' . e($history['notes']) : '' ?></p>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+                </article>
+            <?php endforeach; ?>
+        </section>
+    <?php elseif ($tab === 'favorites'): ?>
+        <section class="profile-workspace-section" id="favorites" aria-labelledby="profile-favorites-heading">
+            <h2 id="profile-favorites-heading">Saved Pets</h2>
+            <?php if (!$favorites): ?><p class="profile-empty">No saved pets yet.</p><?php endif; ?>
+            <div class="favorite-grid">
+                <?php foreach ($favorites as $pet): ?>
+                    <?php
+                    $canApply = in_array($pet['status'], ['Available', 'Pending'], true);
+                    $availabilityClass = $canApply ? 'available' : ($pet['status'] === 'Adopted' ? 'adopted' : 'pending');
+                    ?>
+                    <article class="favorite-card">
+                        <img src="<?= e($pet['image_url']) ?>" alt="" loading="lazy">
+                        <div>
+                            <h3><?= e($pet['name']) ?></h3>
+                            <p><?= e($pet['type']) ?> &bull; <?= e($pet['breed']) ?></p>
+                            <span class="status-tag <?= $availabilityClass ?>"><?= $canApply ? 'Accepting applications' : e($pet['status']) ?></span>
+                            <?php if (!$canApply): ?><p>Not accepting applications.</p><?php endif; ?>
+                            <form method="post" action="profile.php?tab=favorites">
+                                <input type="hidden" name="pet_id" value="<?= (int) $pet['id'] ?>">
+                                <button class="profile-outline-action" type="submit" name="remove_favorite" aria-label="Remove <?= e($pet['name']) ?> from saved pets">Remove</button>
+                            </form>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php else: ?>
+        <section class="profile-workspace-section" aria-labelledby="profile-settings-heading">
+            <h2 id="profile-settings-heading">Account Settings</h2>
+            <div class="profile-settings-grid">
+                <section>
+                    <h3>Contact Details</h3>
+                    <form method="post" action="profile.php?tab=settings" class="profile-form">
+                        <label>Name<input type="text" name="name" value="<?= e($profileName) ?>" autocomplete="name" required></label>
+                        <label>Email address<input type="email" value="<?= e($profileEmail) ?>" readonly></label>
+                        <label>Philippine mobile number<span class="phone-field"><span class="phone-prefix">+63</span><input type="tel" name="phone" inputmode="numeric" autocomplete="tel-national" pattern="9[0-9]{9}" maxlength="10" placeholder="9123456789" title="Enter 10 digits starting with 9" value="<?= e($profilePhoneDigits) ?>"></span></label>
+                        <label>Address<textarea name="address" autocomplete="street-address"><?= e($profileAddress) ?></textarea></label>
+                        <button class="submit-btn" type="submit" name="update_profile">Save Profile</button>
+                    </form>
+                </section>
+                <section>
+                    <h3>Change Password</h3>
+                    <form method="post" action="profile.php?tab=settings" class="profile-form">
+                        <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+                        <label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="6" required></label>
+                        <button class="submit-btn" type="submit" name="update_password">Update Password</button>
+                    </form>
+                    <dl class="profile-details-list profile-account-meta">
+                        <div><dt>Role</dt><dd><?= e($profileRole) ?></dd></div>
+                        <div><dt>Registered</dt><dd><?= e($createdAt) ?></dd></div>
+                    </dl>
+                </section>
+            </div>
+        </section>
+    <?php endif; ?>
 </main>
 </body>
 </html>

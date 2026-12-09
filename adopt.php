@@ -418,7 +418,7 @@ unset($_SESSION['flash_message']);
                                 <span class="status-tag <?= strtolower(e($pet['status'])) ?>"><?= $canApply ? 'Accepting Applications' : e($pet['status']) ?></span>
                                 <div class="pet-browse-actions">
                                     <?php if ($applicationId !== null): ?>
-                                        <a class="btn-adopt pet-primary-action" href="profile.php#application-<?= $applicationId ?>">View My Application</a>
+                                        <a class="btn-adopt pet-primary-action" href="profile.php?application=<?= $applicationId ?>#application-<?= $applicationId ?>">View My Application</a>
                                     <?php elseif ($canApply): ?>
                                         <button class="btn-adopt pet-primary-action" type="button" data-open-adopt data-pet-id="<?= $petId ?>" data-pet-name="<?= e($pet['name']) ?>">Apply to Adopt</button>
                                     <?php endif; ?>

@@ -82,7 +82,7 @@ document.querySelectorAll("[data-open-details]").forEach((button) => {
         detailsAdoptButton.disabled = !canApply || hasApplication;
         detailsAdoptButton.hidden = !canApply || hasApplication;
         detailsApplicationLink.hidden = !hasApplication;
-        if (hasApplication) detailsApplicationLink.href = `profile.php#application-${applicationId}`;
+        if (hasApplication) detailsApplicationLink.href = `profile.php?application=${applicationId}#application-${applicationId}`;
         document.querySelector("#detailsAdoptHint").textContent = hasApplication
             ? "You have an application for this pet."
             : canApply ? "Applications are reviewed by an administrator." : "This pet is not accepting applications.";
