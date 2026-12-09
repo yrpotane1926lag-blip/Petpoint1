@@ -51,6 +51,8 @@ function isActiveForm($formName, $activeForm) {
     <!--Link -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+    <link rel="stylesheet" href="navbar-profile.css?v=<?= filemtime(__DIR__ . '/navbar-profile.css') ?>">
+    <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
 <body>
     <!-- Header| Navbar -->
@@ -85,6 +87,11 @@ function isActiveForm($formName, $activeForm) {
                     <button type="button" class="login-btn"><span class="nav-paw" aria-hidden="true">🐾</span>LOGIN</button>
                 <?php endif; ?>
             </ul>
+            <?php if (isset($_SESSION['email'])): ?>
+                <a href="profile.php" class="navbar-profile home-profile-shortcut" aria-label="My Profile" title="My Profile">
+                    <i class="fa-regular fa-circle-user" aria-hidden="true"></i>
+                </a>
+            <?php endif; ?>
             <button id="menu-open-button" class="fas fa-bars"></button>
         </nav>
     </header>

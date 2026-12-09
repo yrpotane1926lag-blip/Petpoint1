@@ -41,7 +41,7 @@ if (($_GET['photo'] ?? '') === '1') {
     $photo = $stmt->get_result()->fetch_column();
     $mime = is_string($photo) ? profilePhotoMime($photo) : null;
     if ($mime === null) {
-        http_response_code(404);
+        http_response_code(($_GET['navbar'] ?? '') === '1' ? 204 : 404);
         exit();
     }
     header('Content-Type: ' . $mime);

@@ -324,9 +324,11 @@ unset($_SESSION['flash_message']);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PetPoint | Adopt</title>
     <link rel="stylesheet" href="adopt.css?v=<?= filemtime(__DIR__ . '/adopt.css') ?>">
+    <link rel="stylesheet" href="navbar-profile.css?v=<?= filemtime(__DIR__ . '/navbar-profile.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
     <script src="adopt.js?v=<?= filemtime(__DIR__ . '/adopt.js') ?>" defer></script>
+    <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
 <body>
     <header>
@@ -343,7 +345,9 @@ unset($_SESSION['flash_message']);
             </ul>
             <div class="nav-auth">
                 <span class="user-name"><?= e($_SESSION['name'] ?? 'User') ?></span>
-                <a href="profile.php" class="profile-shortcut" title="My Profile"><i class="uil uil-user-circle"></i></a>
+                <a href="profile.php" class="navbar-profile" aria-label="My Profile" title="My Profile">
+                    <i class="uil uil-user-circle" aria-hidden="true"></i>
+                </a>
                 <a href="logout.php" class="login-btn"><span class="nav-paw" aria-hidden="true">🐾</span>Logout</a>
                 <?php if (($_SESSION['role'] ?? '') === 'ADMIN'): ?>
                     <a href="admin.php" class="admin-shortcut" title="Admin Dashboard"><i class="uil uil-setting"></i></a>

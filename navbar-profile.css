@@ -1,0 +1,39 @@
+.navbar-profile {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    overflow: hidden;
+    border-radius: 50%;
+    color: var(--white-color);
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 1.45rem;
+    transition: color 0.2s, background-color 0.2s;
+}
+
+.navbar-profile:hover {
+    color: var(--primary-color);
+    background: var(--secondary-color);
+}
+
+.navbar-profile:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.navbar-profile img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.navbar-profile.has-photo > i { visibility: hidden; }
+
+@media (max-width: 900px) {
+    .home-profile-shortcut { margin-inline-start: auto; }
+}
