@@ -20,6 +20,8 @@ $successMessages = [
     'reset' => $_SESSION['reset_success'] ?? ''
 ];
 $activeForm = $_SESSION['active_form'] ?? ''; // Gawing empty string ang default
+$googleSignupHint = $_SESSION['google_signup_hint'] ?? [];
+unset($_SESSION['google_signup_hint']);
 
 // 2. CRITICAL: I-unset na sila agad dito
 // Para sa susunod na refresh, malinis na ulit ang page.
@@ -172,11 +174,11 @@ function isActiveForm($formName, $activeForm) {
                     <?php endif; ?>
                     <div class="input-field">
                         <label for="signupName">Your name</label>
-                        <input id="signupName" type="text" name="name" autocomplete="name" required>
+                        <input id="signupName" type="text" name="name" autocomplete="name" value="<?= htmlspecialchars($googleSignupHint['name'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
                     <div class="input-field">
                         <label for="signupEmail">Email address</label>
-                        <input id="signupEmail" type="email" name="email" autocomplete="email" required>
+                        <input id="signupEmail" type="email" name="email" autocomplete="email" value="<?= htmlspecialchars($googleSignupHint['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
                      <div class="input-field">
                         <label for="signupPassword">Create password</label>

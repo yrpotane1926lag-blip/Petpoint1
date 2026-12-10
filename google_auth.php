@@ -3,10 +3,10 @@ session_start();
 require_once 'config.php';
 require_once 'google_identity.php';
 
-function googleAuthFail(string $message): never
+function googleAuthFail(string $message, string $form = 'login'): never
 {
-    $_SESSION['login_error'] = $message;
-    $_SESSION['active_form'] = 'login';
+    $_SESSION[$form . '_error'] = $message;
+    $_SESSION['active_form'] = $form;
     header('Location: index.php');
     exit();
 }
@@ -19,7 +19,7 @@ $clientId = getenv('PETPOINT_GOOGLE_CLIENT_ID') ?: '';
 $postedCsrf = $_POST['csrf_token'] ?? '';
 $sessionCsrf = $_SESSION['google_login_csrf'] ?? '';
 $credential = $_POST['credential'] ?? '';
-if ($clientId === '' || !is_string($postedCsrf) || !is_string($sessionCsrf) || !hash_equals($sessionCsrf, $postedCsrf)) {
+if ($clientId === '' || !is_string($postedCsrf) || !is_string($sessionCsrf) || $sessionCsrf === '' || !hash_equals($sessionCsrf, $postedCsrf)) {
     googleAuthFail('Google sign-in is not configured or the request expired.');
 }
 
@@ -33,20 +33,17 @@ $findUser = $conn->prepare("SELECT id, name, email, role, email_verified FROM us
 $findUser->bind_param("s", $email);
 $findUser->execute();
 $user = $findUser->get_result()->fetch_assoc();
-if ($user) {
-    if (!(int) $user['email_verified']) {
-        $verifyExisting = $conn->prepare("UPDATE users SET email_verified = 1 WHERE id = ?");
-        $verifyExisting->bind_param("i", $user['id']);
-        $verifyExisting->execute();
-    }
-} else {
-    $name = trim((string) ($claims['name'] ?? 'PetPoint User'));
-    $randomPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
-    $role = 'USER';
-    $insertUser = $conn->prepare("INSERT INTO users (name, email, password, role, email_verified) VALUES (?, ?, ?, ?, 1)");
-    $insertUser->bind_param("ssss", $name, $email, $randomPassword, $role);
-    $insertUser->execute();
-    $user = ['id' => $conn->insert_id, 'name' => $name, 'email' => $email, 'role' => $role];
+if (!$user) {
+    $_SESSION['google_signup_hint'] = ['name' => trim((string) ($claims['name'] ?? '')), 'email' => $email];
+    googleAuthFail('This Google email is not registered with PetPoint. Sign up and verify your email before signing in.', 'signup');
+}
+if (!(int) $user['email_verified']) {
+    $_SESSION['pending_verification_email'] = $user['email'];
+    $_SESSION['pending_verification_name'] = $user['name'];
+    $_SESSION['verification_notice'] = 'Finish signing up by verifying your email before you sign in.';
+    $_SESSION['verification_notice_type'] = 'info';
+    header('Location: verify_email.php');
+    exit();
 }
 
 session_regenerate_id(true);
