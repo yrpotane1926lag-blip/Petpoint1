@@ -562,6 +562,10 @@
 .list-search-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .list-search-controls input { flex: 1 1 160px; min-width: 0; max-width: 380px; min-height: 42px; }
 .list-search-controls .btn-add { min-height: 42px; padding-block: 8px; }
+.pet-list-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.pet-list-header h2 { margin: 0; }
+#pet-form-title { margin: 0 0 18px; }
+#pet-form .form-actions { flex-wrap: wrap; }
 .list-search-controls a, .list-page-links a { color: var(--primary-color); }
 .list-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; font-size: 0.88rem; color: var(--text-light); }
 .list-page-links { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }

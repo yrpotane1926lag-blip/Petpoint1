@@ -66,20 +66,52 @@ document.addEventListener("click", (event) => {
     button.firstElementChild.classList.toggle("fa-eye-slash", show);
 });
 
+function markPetImageMissing(container) {
+    container.classList.add("is-missing");
+    if (container instanceof HTMLButtonElement) container.disabled = true;
+}
+
 function checkPetImages() {
     document.querySelectorAll(".pet-image img").forEach((image) => {
         if (!image.getAttribute("src") || (image.complete && image.naturalWidth === 0)) {
-            image.parentElement.classList.add("is-missing");
+            markPetImageMissing(image.parentElement);
         }
     });
 }
 
 document.addEventListener("error", (event) => {
     if (event.target instanceof HTMLImageElement && event.target.parentElement?.classList.contains("pet-image")) {
-        event.target.parentElement.classList.add("is-missing");
+        markPetImageMissing(event.target.parentElement);
     }
 }, true);
 checkPetImages();
+
+const petPhotoDialog = document.getElementById("petPhotoDialog");
+if (petPhotoDialog) {
+    const preview = document.getElementById("petPhotoPreview");
+    const feedback = document.getElementById("petPhotoError");
+
+    document.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-open-pet-photo]");
+        if (!button || button.disabled || petPhotoDialog.open) return;
+        const image = button.querySelector("img");
+        document.getElementById("petPhotoTitle").textContent = image.alt;
+        preview.alt = image.alt;
+        preview.hidden = false;
+        feedback.hidden = true;
+        preview.src = image.currentSrc || image.src;
+        petPhotoDialog.showModal();
+    });
+
+    preview.addEventListener("error", () => {
+        preview.hidden = true;
+        feedback.hidden = false;
+    });
+
+    petPhotoDialog.addEventListener("click", (event) => {
+        if (event.target === petPhotoDialog) petPhotoDialog.close();
+    });
+}
 
 function openModal(modal) {
     modal.classList.add("is-open");

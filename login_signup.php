@@ -76,6 +76,9 @@ try {
         $result = $checkEmail->get_result();
 
         if ($result->num_rows > 0) {
+            if ($googleCredential !== '') {
+                redirectWithError('login', 'This Google email is already registered. Please log in instead.');
+            }
             redirectWithError('signup', 'Email is already registered!');
         }
 

@@ -27,7 +27,7 @@
                 datasets: [{
                     label: 'Applications',
                     data: data.outcomeCounts,
-                    backgroundColor: ['#a85e04', '#2563a6', '#218051', '#a83443', '#654599'],
+                    backgroundColor: ['#a85e04', '#2563a6', '#218051', '#a83443', '#654599', '#626b78'],
                     borderRadius: 5
                 }]
             },
@@ -51,6 +51,7 @@
         controller = new AbortController();
         const { signal } = controller;
         const decisionForm = document.querySelector('#bulk-decisions');
+        if (!decisionForm) return;
         const saveDecisions = decisionForm.querySelector('button');
         const pendingDecisions = document.querySelector('#pending-decisions');
         const decisionRows = Array.from(document.querySelectorAll('[data-decision-id]'), (row) => {

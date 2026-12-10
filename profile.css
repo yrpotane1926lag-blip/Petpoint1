@@ -124,6 +124,9 @@
 .profile-workspace .application-heading h3 { font-size: 1.12rem; }
 .profile-workspace .application-heading p { font-size: 0.9rem; }
 .profile-next-step a { margin-inline-start: 0.35em; text-decoration: underline; }
+.profile-withdraw-form { margin-top: 10px; }
+.profile-outline-action.profile-withdraw-button { color: #952a36; }
+.profile-workspace .status-tag.withdrawn { background: #eeebf0; color: #514557; }
 
 .profile-outline-action,
 .profile-application-details summary {

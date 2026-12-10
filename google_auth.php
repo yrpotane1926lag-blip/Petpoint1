@@ -3,8 +3,22 @@ session_start();
 require_once 'config.php';
 require_once 'google_identity.php';
 
+function googleSignupResponse(array $payload, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=UTF-8');
+    header('Cache-Control: no-store');
+    echo json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE);
+    exit();
+}
+
+$signupPreview = ($_POST['flow'] ?? '') === 'signup';
+
 function googleAuthFail(string $message, string $form = 'login'): never
 {
+    if (($_POST['flow'] ?? '') === 'signup') {
+        googleSignupResponse(['error' => $message], 400);
+    }
     $_SESSION[$form . '_error'] = $message;
     $_SESSION['active_form'] = $form;
     header('Location: index.php');
@@ -33,6 +47,13 @@ $findUser = $conn->prepare("SELECT id, name, email, role, email_verified FROM us
 $findUser->bind_param("s", $email);
 $findUser->execute();
 $user = $findUser->get_result()->fetch_assoc();
+if ($signupPreview) {
+    googleSignupResponse([
+        'registered' => (bool) $user,
+        'email' => $email,
+        'name' => $user ? '' : trim((string) ($claims['name'] ?? '')),
+    ]);
+}
 if (!$user) {
     $_SESSION['google_signup_hint'] = ['name' => trim((string) ($claims['name'] ?? '')), 'email' => $email];
     googleAuthFail('This Google email is not registered with PetPoint. Sign up and verify your email before signing in.', 'signup');

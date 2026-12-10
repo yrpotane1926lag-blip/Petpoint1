@@ -647,7 +647,60 @@ header .navbar {
     color: #5e4c48;
 }
 .pet-image.is-missing::before { content: "No photo available"; }
-.pet-image.is-missing img { display: none; }
+.pet-image.is-missing :is(img, .pet-photo-zoom) { display: none; }
+
+button.pet-image {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    cursor: zoom-in;
+}
+
+button.pet-image.is-missing { display: grid; cursor: default; }
+button.pet-image:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+
+.pet-photo-zoom {
+    position: absolute;
+    inset-block-start: 10px;
+    inset-inline-end: 10px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #2e1920;
+    color: #fff;
+}
+
+.pet-photo-dialog {
+    width: min(880px, calc(100% - 24px));
+    max-width: none;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: #20191b;
+    color: #fff;
+}
+
+.pet-photo-dialog::backdrop { background: rgb(20 13 16 / 82%); }
+.pet-photo-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; }
+.pet-photo-header h2 { font-size: 1rem; overflow-wrap: anywhere; }
+.pet-photo-header button { width: 44px; height: 44px; border: 0; border-radius: 6px; background: #382b30; color: #fff; font-size: 1.15rem; cursor: pointer; }
+.pet-photo-header button:hover { background: #57434b; }
+.pet-photo-dialog img:not([hidden]) {
+    display: block;
+    width: 100%;
+    max-height: calc(100vh - 112px);
+    max-height: calc(100dvh - 112px);
+    object-fit: contain;
+}
+.pet-photo-dialog p { padding: 12px; }
 
 .pet-details {
     display: flex;

@@ -460,7 +460,14 @@ $addressRequired = true;
                         $canApply = in_array($pet['status'], ['Available', 'Pending'], true);
                         ?>
                         <article class="pet-card">
-                            <div class="pet-image"><img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>" loading="lazy"></div>
+                            <?php if (trim($pet['image_url']) !== ''): ?>
+                                <button class="pet-image" type="button" data-open-pet-photo aria-haspopup="dialog" aria-label="Enlarge photo of <?= e($pet['name']) ?>">
+                                    <img src="<?= e($pet['image_url']) ?>" alt="<?= e($pet['name']) ?>" loading="lazy">
+                                    <i class="fa-solid fa-magnifying-glass-plus pet-photo-zoom" aria-hidden="true"></i>
+                                </button>
+                            <?php else: ?>
+                                <div class="pet-image is-missing"></div>
+                            <?php endif; ?>
                             <div class="pet-details">
                                 <h3 class="pet-name"><?= e($pet['name']) ?></h3>
                                 <p class="pet-breed"><?= e($pet['breed']) ?> &bull; <?= e($pet['age']) ?> &bull; <?= e($pet['size']) ?></p>
@@ -501,6 +508,17 @@ $addressRequired = true;
         <?php endforeach; ?>
 
     </main>
+
+    <dialog class="pet-photo-dialog" id="petPhotoDialog" aria-labelledby="petPhotoTitle">
+        <div class="pet-photo-header">
+            <h2 id="petPhotoTitle"></h2>
+            <form method="dialog">
+                <button type="submit" aria-label="Close photo" title="Close photo" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </form>
+        </div>
+        <img id="petPhotoPreview" alt="" hidden>
+        <p id="petPhotoError" role="status" hidden>Photo unavailable.</p>
+    </dialog>
 
     <?php require __DIR__ . '/pets-tour.php'; ?>
     <?php require __DIR__ . '/site-footer.php'; ?>

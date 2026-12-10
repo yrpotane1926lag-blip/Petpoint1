@@ -162,7 +162,7 @@ function isActiveForm($formName, $activeForm) {
                 <?=  showError($errors['signup']); ?>
                 <?php if ($googleClientId !== ''): ?>
                     <div id="googleSignInButtonSignup" class="google-signin-button"></div>
-                    <p id="googleSignupStatus" class="google-signup-status" role="status" hidden></p>
+                    <p id="googleSignupStatus" class="google-signup-status" role="status" hidden><span></span> <a href="#login-form" data-auth-view="login" hidden>Log in</a></p>
                     <div class="auth-divider"><span>or sign up with email</span></div>
                 <?php else: ?>
                     <p class="google-setup-note">Google sign-up becomes available after the OAuth Client ID is configured.</p>
@@ -319,29 +319,50 @@ function isActiveForm($formName, $activeForm) {
             function initializePetPointGoogleSignIn() {
                 google.accounts.id.initialize({
                     client_id: <?= json_encode($googleClientId, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
-                    callback: (response) => {
-                        const signupPanel = document.querySelector('.form-popup').classList.contains('show-signup');
-                        if (signupPanel) {
+                    callback: async (response) => {
+                        const signInForm = document.querySelector('#googleSignInForm');
+                        if (response.state === 'signup') {
+                            const status = document.querySelector('#googleSignupStatus');
+                            const message = status.querySelector('span');
+                            const loginLink = status.querySelector('a');
+                            const email = document.querySelector('#signupEmail');
+                            const credential = document.querySelector('#googleSignupCredential');
+                            const name = document.querySelector('#signupName');
+                            if (credential.value) {
+                                email.value = '';
+                                name.value = '';
+                            }
+                            email.readOnly = false;
+                            credential.value = '';
+                            loginLink.hidden = true;
+                            message.textContent = 'Checking your Google account...';
+                            status.hidden = false;
                             try {
-                                const payloadPart = response.credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-                                const payload = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payloadPart.padEnd(Math.ceil(payloadPart.length / 4) * 4, '=')), (character) => character.charCodeAt(0))));
-                                if (!payload.email || !payload.name || payload.email_verified !== true) throw new Error('Unverified Google profile');
-                                document.querySelector('#signupName').value = payload.name;
-                                document.querySelector('#signupEmail').value = payload.email;
-                                document.querySelector('#signupEmail').readOnly = true;
-                                document.querySelector('#googleSignupCredential').value = response.credential;
-                                const status = document.querySelector('#googleSignupStatus');
-                                status.textContent = 'Name and verified email added. Create a password and accept the Terms to finish signup.';
-                                status.hidden = false;
+                                const body = new FormData(signInForm);
+                                body.set('credential', response.credential);
+                                body.set('flow', 'signup');
+                                const result = await fetch(signInForm.action, { method: 'POST', body });
+                                if (!result.ok) throw new Error('Google signup check failed');
+                                const payload = await result.json();
+                                if (payload.registered) {
+                                    document.querySelector('#loginEmail').value = payload.email;
+                                    message.textContent = 'This Google email is already registered. Please log in instead.';
+                                    loginLink.hidden = false;
+                                    return;
+                                }
+                                name.value = payload.name;
+                                email.value = payload.email;
+                                email.readOnly = true;
+                                credential.value = response.credential;
+                                message.textContent = 'Create a password and accept the Terms to finish signup.';
                             } catch (error) {
-                                const status = document.querySelector('#googleSignupStatus');
-                                status.textContent = 'Could not read the Google profile. Please try again.';
-                                status.hidden = false;
+                                message.textContent = 'Could not check your Google account. Try again or sign up with email.';
                             }
                             return;
                         }
+                        if (response.state !== 'login') return;
                         document.querySelector('#googleCredential').value = response.credential;
-                        document.querySelector('#googleSignInForm').submit();
+                        signInForm.submit();
                     }
                 });
                 ['googleSignInButtonLogin', 'googleSignInButtonSignup'].forEach((buttonId) => {
@@ -356,6 +377,7 @@ function isActiveForm($formName, $activeForm) {
                         google.accounts.id.renderButton(button, {
                             type: 'standard', theme: 'outline', size: 'large',
                             text: buttonId === 'googleSignInButtonSignup' ? 'signup_with' : 'signin_with', shape: 'pill',
+                            state: buttonId === 'googleSignInButtonSignup' ? 'signup' : 'login',
                             width
                         });
                     }).observe(button);

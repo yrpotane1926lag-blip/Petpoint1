@@ -6,6 +6,8 @@ require_once __DIR__ . '/philippine-address.php';
 
 require_once __DIR__ . '/user-session.php';
 require_once __DIR__ . '/delete-account.php';
+require_once __DIR__ . '/adoption-withdrawal.php';
+require __DIR__ . '/support-contact.php';
 $userId = requireCurrentUser($conn);
 
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
@@ -99,6 +101,7 @@ function profileApplicationStatus(array $application): array
         'Approved' => ['Approved', 'approved', 'This pet is reserved for you. Contact PetPoint to arrange the handover.'],
         'Completed' => ['Completed', 'approved', 'The adoption is complete. No further action is required.'],
         'Rejected' => ['Rejected', 'rejected', 'This application is closed. You can browse other pets that are accepting applications.'],
+        'Withdrawn' => ['Withdrawn', 'withdrawn', 'Your application is closed. You can apply for another pet.'],
         default => [$application['status'], 'pending', 'Contact PetPoint for an update.'],
     };
 }
@@ -116,8 +119,46 @@ $flashError = $_SESSION['profile_flash_error'] ?? false;
 $addressDraft = $_SESSION['profile_address_draft'] ?? null;
 unset($_SESSION['flash_message'], $_SESSION['profile_flash_error'], $_SESSION['profile_address_draft']);
 $_SESSION['profile_photo_token'] ??= bin2hex(random_bytes(32));
+$_SESSION['withdraw_application_token'] ??= bin2hex(random_bytes(32));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['withdraw_application'])) {
+        $token = $_POST['withdraw_application_token'] ?? null;
+        $applicationId = filter_var($_POST['application_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $withdrawal = null;
+        $error = 'This application could not be withdrawn. It may already be closed.';
+        if ($applicationId && is_string($token) && hash_equals($_SESSION['withdraw_application_token'], $token)) {
+            try {
+                $withdrawal = withdrawAdoptionApplication($conn, $userId, $sessionEmail, $applicationId);
+            } catch (Throwable $exception) {
+                error_log('[PetPoint adoption] Withdrawal failed: ' . $exception->getCode());
+                $error = 'The application could not be withdrawn right now. Please try again.';
+            }
+        } else {
+            $error = 'Your confirmation could not be verified. Please try again.';
+        }
+
+        $_SESSION['profile_flash_error'] = $withdrawal === null;
+        $_SESSION['flash_message'] = $withdrawal ? 'Application withdrawn. You can apply for another pet.' : $error;
+        if ($withdrawal && $withdrawal['was_approved']) {
+            require_once __DIR__ . '/mailer.php';
+            $adminEmail = trim(getenv('PETPOINT_ADMIN_EMAIL') ?: '');
+            $recipient = filter_var($adminEmail, FILTER_VALIDATE_EMAIL) ? $adminEmail : $contactEmail;
+            $sent = false;
+            try {
+                $sent = sendPetPointMail($recipient, 'PetPoint: Approved adoption application withdrawn',
+                    "Application #{$applicationId} for {$withdrawal['pet_name']} was withdrawn by the applicant. Check Adoption Requests for any remaining applicants.");
+            } catch (Throwable $exception) {
+                error_log('[PetPoint adoption] Withdrawal notification failed: ' . $exception->getCode());
+            }
+            if (!$sent) {
+                error_log('[PetPoint adoption] Admin email not sent for withdrawn application #' . $applicationId);
+            }
+        }
+
+        header('Location: ' . ($withdrawal ? 'profile.php?status=past' : 'profile.php'), true, 303);
+        exit();
+    }
     if (isset($_POST['delete_own_account'])) {
         $token = $_POST['delete_account_token'] ?? null;
         $password = $_POST['delete_account_password'] ?? null;
@@ -217,7 +258,6 @@ $profileRole = strtoupper($user['role'] ?? ($_SESSION['role'] ?? 'USER'));
 if ($tab === 'settings' && $profileRole === 'USER') {
     $_SESSION['delete_account_token'] ??= bin2hex(random_bytes(32));
 }
-require __DIR__ . '/support-contact.php';
 $profilePhone = $user['phone'] ?? '';
 $normalizedProfilePhone = normalizePhilippineMobile($profilePhone);
 $profilePhoneDigits = $normalizedProfilePhone !== null ? substr($normalizedProfilePhone, 3) : $profilePhone;
@@ -234,7 +274,7 @@ if ($tab === 'applications') {
     $appStmt->execute();
     $applications = $appStmt->get_result();
     while ($row = $applications->fetch_assoc()) {
-        $view = in_array($row['status'], ['Completed', 'Rejected'], true) ? 'past' : 'active';
+        $view = in_array($row['status'], ['Completed', 'Rejected', 'Withdrawn'], true) ? 'past' : 'active';
         $applicationsByView[$view][] = $row;
         if ((int) $row['id'] === $selectedApplication) {
             $applicationView = $view;
@@ -330,7 +370,7 @@ require __DIR__ . '/user-navbar.php';
                 <?php endforeach; ?>
             </nav>
             <?php if (!$applicationRows): ?>
-                <p class="profile-empty"><?= $applicationView === 'active' ? 'No active applications.' : 'No completed or rejected applications yet.' ?></p>
+                <p class="profile-empty"><?= $applicationView === 'active' ? 'No active applications.' : 'No past applications yet.' ?></p>
             <?php endif; ?>
             <?php foreach ($applicationRows as $application): ?>
                 <?php
@@ -351,6 +391,7 @@ require __DIR__ . '/user-navbar.php';
                         </div>
                         <p class="profile-next-step"><strong>Next step:</strong> <?= e($nextStep) ?>
                             <?php if ($application['status'] === 'Approved'): ?><a href="adopt.php#contact">Contact PetPoint</a><?php endif; ?>
+                            <?php if ($application['status'] === 'Withdrawn'): ?><a href="adopt.php#pets">Browse Pets</a><?php endif; ?>
                         </p>
                         <details class="profile-application-details" <?= $selectedApplication === $applicationId ? 'open' : '' ?>>
                             <summary>
@@ -393,6 +434,13 @@ require __DIR__ . '/user-navbar.php';
                                 </div>
                             </div>
                         </details>
+                        <?php if (in_array($application['status'], WITHDRAWABLE_APPLICATION_STATUSES, true)): ?>
+                            <form class="profile-withdraw-form" method="post" action="profile.php" onsubmit="return confirm('Withdraw this application? You will lose your place in the queue<?= $application['status'] === 'Approved' ? ' and your reservation will be released' : '' ?>.');">
+                                <input type="hidden" name="application_id" value="<?= $applicationId ?>">
+                                <input type="hidden" name="withdraw_application_token" value="<?= e($_SESSION['withdraw_application_token']) ?>">
+                                <button class="profile-outline-action profile-withdraw-button" type="submit" name="withdraw_application">Withdraw Application</button>
+                            </form>
+                        <?php endif; ?>
                     </div>
                 </article>
             <?php endforeach; ?>

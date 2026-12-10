@@ -15,14 +15,14 @@ function deleteOwnAccount(mysqli $conn, int $id, string $email, string $password
         $applications = $conn->prepare('SELECT status FROM adoption_applications WHERE user_email = ? FOR UPDATE');
         $applications->execute([$email]);
         foreach ($applications->get_result() as $application) {
-            if (!in_array($application['status'], ['Completed', 'Rejected'], true)) {
+            if (!in_array($application['status'], ['Completed', 'Rejected', 'Withdrawn'], true)) {
                 $conn->rollback();
                 return 'You still have an active adoption application. Contact PetPoint before deleting your account.';
             }
         }
 
-        // Keep completed and rejected records separate from any future account using this email.
-        $history = $conn->prepare("UPDATE adoption_applications SET user_email = ? WHERE user_email = ? AND status IN ('Completed', 'Rejected')");
+        // Keep closed records separate from any future account using this email.
+        $history = $conn->prepare("UPDATE adoption_applications SET user_email = ? WHERE user_email = ? AND status IN ('Completed', 'Rejected', 'Withdrawn')");
         $history->execute(['deleted-' . bin2hex(random_bytes(16)) . '@petpoint.invalid', $email]);
         $conn->prepare('DELETE FROM favorites WHERE user_email = ?')->execute([$email]);
         $conn->prepare('DELETE FROM user_pet_interactions WHERE user_email = ?')->execute([$email]);

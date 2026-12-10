@@ -264,8 +264,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($status === $application['status'] && $notes === ($application['admin_notes'] ?? '')) {
                         continue;
                     }
-                    if ($application['status'] === 'Completed') {
-                        throw new DomainException("Completed application #{$id} is read-only. No decisions were saved.");
+                    if (in_array($application['status'], ['Completed', 'Withdrawn'], true)) {
+                        throw new DomainException("{$application['status']} application #{$id} is read-only. No decisions were saved.");
                     }
                     if (str_ends_with($application['user_email'], '@petpoint.invalid')) {
                         throw new DomainException("Application #{$id} belongs to a deleted account and is read-only.");
@@ -401,15 +401,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $editPet = null;
-$decisionFlash = $_SESSION['decision_flash'] ?? '';
-unset($_SESSION['decision_flash']);
 if (isset($_GET['edit_pet'])) {
-    $id = (int) $_GET['edit_pet'];
+    $id = filter_var($_GET['edit_pet'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
     $stmt = $conn->prepare("SELECT * FROM pets WHERE id = ?");
     $stmt->bind_param("i", $id);
     $stmt->execute();
     $editPet = $stmt->get_result()->fetch_assoc();
+    if (!$editPet) {
+        header('Location: ' . adminListUrl($listQuery, 'pets'));
+        exit();
+    }
 }
+$showPetForm = $editPet !== null || ($_GET['pet_form'] ?? '') === 'add';
+$petFormTitle = $editPet ? 'Edit Pet' : 'Add New Pet';
+if (!$showPetForm):
+$decisionFlash = $_SESSION['decision_flash'] ?? '';
+unset($_SESSION['decision_flash']);
 
 $pageSize = ADMIN_PAGE_SIZE;
 $petWhere = '';
@@ -425,7 +432,7 @@ $listQuery['pet_page'] = $petPage;
 $petOffset = ($petPage - 1) * $pageSize;
 $pets = adminListResult($conn, "SELECT * FROM pets{$petWhere}
     ORDER BY created_at DESC, id DESC LIMIT {$pageSize} OFFSET {$petOffset}", $petParams);
-$requestTabs = ['queue' => 'Queues & Waitlists', 'Approved' => 'Approved', 'Completed' => 'Completed', 'Rejected' => 'Rejected'];
+$requestTabs = ['queue' => 'Queues & Waitlists', 'Approved' => 'Approved', 'Completed' => 'Completed', 'Rejected' => 'Rejected', 'Withdrawn' => 'Withdrawn'];
 $requestTab = array_key_exists($listQuery['request_tab'], $requestTabs) ? $listQuery['request_tab'] : 'queue';
 $listQuery['request_tab'] = $requestTab;
 $inQueue = $requestTab === 'queue';
@@ -505,9 +512,10 @@ $totalApplications = array_sum($applicationCounts);
 $pendingAdoptions = $applicationCounts['Pending'] ?? 0;
 $approvedAdoptions = $applicationCounts['Approved'] ?? 0;
 $rejectedAdoptions = $applicationCounts['Rejected'] ?? 0;
-$outcomeCounts = array_map(static fn ($status) => $applicationCounts[$status] ?? 0, $statusOptions);
+$outcomeLabels = [...$statusOptions, 'Withdrawn'];
+$outcomeCounts = array_map(static fn ($status) => $applicationCounts[$status] ?? 0, $outcomeLabels);
 $outcomeSummary = implode(', ', array_map(
-    static fn ($status, $count) => "{$status}: {$count}", $statusOptions, $outcomeCounts
+    static fn ($status, $count) => "{$status}: {$count}", $outcomeLabels, $outcomeCounts
 ));
 $totalUsers = (int) ($conn->query("SELECT COUNT(*) AS total FROM users")->fetch_assoc()['total'] ?? 0);
 
@@ -525,13 +533,16 @@ $chartMonthlyLabels = array_column($chartMonthlyRows, 'label');
 $chartMonthlyValues = array_map('intval', array_column($chartMonthlyRows, 'total'));
 $maxMonthly = 1;
 foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['total']); }
+endif;
+$addPetUrl = adminListUrl($listQuery, 'pet-form', ['pet_form' => 'add']);
+$petListUrl = adminListUrl($listQuery, 'pets');
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PetPoint | Admin Dashboard</title>
+    <title>PetPoint | <?= $showPetForm ? $petFormTitle : 'Admin Dashboard' ?></title>
     <link rel="stylesheet" href="admin.css?v=<?= filemtime(__DIR__ . '/admin.css') ?>">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
     <link rel="stylesheet" href="page-actions.css?v=<?= filemtime(__DIR__ . '/page-actions.css') ?>">
@@ -543,12 +554,12 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
     <nav class="sidebar">
         <div class="sidebar-logo"><span><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint Admin</span></div>
         <ul>
-            <li><a href="#dashboard" class="active"><span class="nav-paw" aria-hidden="true">🐾</span>Dashboard</a></li>
-            <li><a href="#analysis"><span class="nav-paw" aria-hidden="true">🐾</span>Data Analytics</a></li>
-            <li><a href="#pet-form"><span class="nav-paw" aria-hidden="true">🐾</span>Pet Form</a></li>
-            <li><a href="#pets"><span class="nav-paw" aria-hidden="true">🐾</span>Manage Pets</a></li>
-            <li><a href="#requests"><span class="nav-paw" aria-hidden="true">🐾</span>Adoption Requests</a></li>
-            <li><a href="#users"><span class="nav-paw" aria-hidden="true">🐾</span>Users</a></li>
+            <li><a href="admin.php#dashboard"><span class="nav-paw" aria-hidden="true">🐾</span>Dashboard</a></li>
+            <li><a href="admin.php#analysis"><span class="nav-paw" aria-hidden="true">🐾</span>Data Analytics</a></li>
+            <li><a href="admin.php?pet_form=add#pet-form"><span class="nav-paw" aria-hidden="true">🐾</span>Add New Pet</a></li>
+            <li><a href="admin.php#pets"><span class="nav-paw" aria-hidden="true">🐾</span>Manage Pets</a></li>
+            <li><a href="admin.php#requests"><span class="nav-paw" aria-hidden="true">🐾</span>Adoption Requests</a></li>
+            <li><a href="admin.php#users"><span class="nav-paw" aria-hidden="true">🐾</span>Users</a></li>
             <li><a href="profile.php"><span class="nav-paw" aria-hidden="true">🐾</span>My Profile</a></li>
             <li><a href="adopt.php"><span class="nav-paw" aria-hidden="true">🐾</span>User Page</a></li>
         </ul>
@@ -556,7 +567,8 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
     </nav>
 
     <main class="content" id="dashboard" data-live-page>
-        <header class="content-header"><div><h1>Welcome back, Admin!</h1><p>Manage listings, adoption requests, users, and reports.</p></div><div class="content-actions"><a href="profile.php" class="admin-profile-shortcut" title="My Profile"><?= e(strtoupper(substr($_SESSION['name'] ?? 'A', 0, 1))) ?></a><a class="btn-add" href="#pet-form">+ Add New Pet</a></div></header>
+        <?php if (!$showPetForm): ?>
+        <header class="content-header"><div><h1>Welcome back, Admin!</h1><p>Manage listings, adoption requests, users, and reports.</p></div><div class="content-actions"><a href="profile.php" class="admin-profile-shortcut" title="My Profile"><?= e(strtoupper(substr($_SESSION['name'] ?? 'A', 0, 1))) ?></a><a class="btn-add" href="<?= e($addPetUrl) ?>">+ Add New Pet</a></div></header>
         <div class="stats-container">
             <div class="stat-card"><h3><?= $totalPets ?></h3><p>Total Pets</p></div><div class="stat-card"><h3><?= $availablePets ?></h3><p>Available Pets</p></div><div class="stat-card"><h3><?= $unavailablePets ?></h3><p>Not Available</p></div><div class="stat-card"><h3><?= $totalApplications ?></h3><p>Total Applications</p></div><div class="stat-card"><h3><?= $pendingAdoptions ?></h3><p>Pending</p></div><div class="stat-card"><h3><?= $approvedAdoptions ?></h3><p>Approved</p></div><div class="stat-card"><h3><?= $rejectedAdoptions ?></h3><p>Rejected</p></div><div class="stat-card"><h3><?= $totalUsers ?></h3><p>Users</p></div>
         </div>
@@ -576,9 +588,10 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
             </div>
         </section>
 
-        <section class="form-container" id="pet-form">
-            <h2><?= $editPet ? 'Edit Pet' : 'Add New Pet' ?></h2>
-            <form method="post" class="pet-form" enctype="multipart/form-data" action="<?= e(adminListUrl($listQuery, 'pets')) ?>">
+        <?php else: ?>
+        <section class="form-container" id="pet-form" aria-labelledby="pet-form-title">
+            <h1 id="pet-form-title"><?= $petFormTitle ?></h1>
+            <form method="post" class="pet-form" enctype="multipart/form-data" action="<?= e($petListUrl) ?>">
                 <input type="hidden" name="pet_id" value="<?= (int) ($editPet['id'] ?? 0) ?>">
                 <fieldset class="pet-form-section">
                     <legend>Pet profile</legend>
@@ -630,13 +643,18 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                 </fieldset>
                 <div class="form-actions">
                     <button class="btn-add" type="submit" name="save_pet"><?= $editPet ? 'Update Pet' : 'Add Pet' ?></button>
-                    <?php if ($editPet): ?><a class="btn-cancel" href="<?= e(adminListUrl($listQuery, 'pets')) ?>">Cancel</a><?php endif; ?>
+                    <a class="btn-cancel" href="<?= e($petListUrl) ?>">Cancel</a>
                 </div>
             </form>
         </section>
+        <?php endif; ?>
 
+        <?php if (!$showPetForm): ?>
         <section class="table-container" id="pets">
-            <h2>Pet Listings</h2>
+            <header class="pet-list-header">
+                <h2>Pet Listings</h2>
+                <a class="btn-add" href="<?= e($addPetUrl) ?>">+ Add New Pet</a>
+            </header>
             <form method="get" action="admin.php#pets" class="admin-list-search" role="search" aria-label="Search pet listings">
                 <?php foreach (array_diff_key($listQuery, ['pet_q' => true, 'pet_page' => true]) as $key => $value): ?>
                     <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $value) ?>">
@@ -713,7 +731,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                                 <p><?= e($request['pet_name']) ?> &middot; <?= e($request['type']) ?> &middot; <?= e($request['breed']) ?></p>
                                 <button class="screening-open" type="button" data-screening="screening-<?= $requestId ?>" aria-haspopup="dialog">View details</button>
                             </div>
-                            <?php if ($request['status'] !== 'Completed' && !str_ends_with($request['user_email'], '@petpoint.invalid')): ?>
+                            <?php if (!in_array($request['status'], ['Completed', 'Withdrawn'], true) && !str_ends_with($request['user_email'], '@petpoint.invalid')): ?>
                             <div class="decision-form" data-decision-id="<?= $requestId ?>">
                                 <label for="request-status-<?= $requestId ?>">Decision</label>
                                 <select id="request-status-<?= $requestId ?>">
@@ -833,9 +851,10 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
             'typeValues' => $chartTypeValues,
             'monthlyLabels' => $chartMonthlyLabels,
             'monthlyValues' => $chartMonthlyValues,
-            'outcomeLabels' => $statusOptions,
+            'outcomeLabels' => $outcomeLabels,
             'outcomeCounts' => $outcomeCounts,
         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+        <?php endif; ?>
     </main>
 </div>
 </body>
