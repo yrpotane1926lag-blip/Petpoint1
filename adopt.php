@@ -341,6 +341,24 @@ if ($showRecommendations && ($typePreferences || $breedPreferences || $sizePrefe
     $recommendedPets = array_slice($recommendedPets, 0, 4);
 }
 
+$queueCounts = [];
+$queuePetIds = [];
+foreach (array_merge($petRows, $recommendedPets) as $pet) {
+    if (in_array($pet['status'], ['Available', 'Pending', 'Reserved'], true)) {
+        $queuePetIds[(int) $pet['id']] = (int) $pet['id'];
+    }
+}
+if ($queuePetIds) {
+    $placeholders = implode(', ', array_fill(0, count($queuePetIds), '?'));
+    $queueStmt = $conn->prepare("SELECT pet_id, COUNT(DISTINCT user_email) AS total
+        FROM adoption_applications WHERE pet_id IN ({$placeholders})
+        AND status IN ('Pending', 'Under Review') GROUP BY pet_id");
+    $queueStmt->execute(array_values($queuePetIds));
+    foreach ($queueStmt->get_result() as $queue) {
+        $queueCounts[(int) $queue['pet_id']] = (int) $queue['total'];
+    }
+}
+
 $flash = $_SESSION['flash_message'] ?? '';
 $applicationSubmitted = !empty($_SESSION['application_submitted']);
 unset($_SESSION['flash_message'], $_SESSION['application_submitted']);
@@ -440,6 +458,13 @@ $addressRequired = true;
                                 <h3 class="pet-name"><?= e($pet['name']) ?></h3>
                                 <p class="pet-breed"><?= e($pet['breed']) ?> &bull; <?= e($pet['age']) ?> &bull; <?= e($pet['size']) ?></p>
                                 <span class="status-tag <?= strtolower(e($pet['status'])) ?>"><?= $canApply ? 'Accepting Applications' : e($pet['status']) ?></span>
+                                <?php if ($canApply || $pet['status'] === 'Reserved'): ?>
+                                    <?php $queueCount = $queueCounts[$petId] ?? 0; ?>
+                                    <p class="pet-queue-count"><i class="fa-solid fa-users" aria-hidden="true"></i>
+                                        <?= $queueCount ?> <?= $queueCount === 1 ? 'applicant' : 'applicants' ?>
+                                        <?= $pet['status'] === 'Reserved' ? 'on the waitlist' : 'in queue' ?>
+                                    </p>
+                                <?php endif; ?>
                                 <div class="pet-browse-actions">
                                     <?php if ($applicationId !== null): ?>
                                         <a class="btn-adopt pet-primary-action" href="profile.php?application=<?= $applicationId ?>#application-<?= $applicationId ?>">View My Application</a>

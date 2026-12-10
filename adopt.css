@@ -664,6 +664,8 @@ header .navbar {
 
 .pet-name { font-size: 1.4rem; margin-bottom: 5px; }
 .pet-breed { color: #777; margin-bottom: 15px; font-size: 0.9rem; }
+.pet-queue-count { margin: 0 0 12px; color: #59474c; font-size: 0.85rem; }
+.pet-queue-count i { margin-inline-end: 4px; color: var(--primary-color); }
 
 /* Status Tags */
 .status-tag {
