@@ -2,9 +2,10 @@
     let controller;
 
     function renderAdminCharts() {
-        if (typeof Chart === 'undefined') return;
+        const chartData = document.querySelector('#admin-chart-data');
+        if (!chartData || typeof Chart === 'undefined') return;
 
-        const data = JSON.parse(document.querySelector("#admin-chart-data").textContent);
+        const data = JSON.parse(chartData.textContent);
         const { statusLabels, statusValues, typeLabels, typeValues, monthlyLabels, monthlyValues } = data;
         const palette = ['#f3961c', '#3b141c', '#3b82f6', '#16a34a', '#9333ea'];
 
@@ -48,6 +49,14 @@
     }
 
     function initializeAdmin() {
+        const view = document.querySelector('[data-admin-view]');
+        if (!view) return;
+        document.title = `PetPoint | ${view.dataset.adminTitle}`;
+        for (const link of document.querySelectorAll('[data-admin-nav]')) {
+            if (link.dataset.adminNav === view.dataset.adminView) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        }
+        renderAdminCharts();
         controller = new AbortController();
         const { signal } = controller;
         const decisionForm = document.querySelector('#bulk-decisions');
@@ -107,7 +116,6 @@
         for (const button of document.querySelectorAll('[data-screening]')) {
             button.addEventListener('click', () => document.getElementById(button.dataset.screening).showModal());
         }
-        renderAdminCharts();
     }
 
     document.addEventListener("petpoint:before-replace", () => {
@@ -117,5 +125,13 @@
         }
     });
     document.addEventListener("petpoint:updated", initializeAdmin);
-    initializeAdmin();
+    const oldUrl = new URL(location.href);
+    const oldSection = oldUrl.hash.slice(1);
+    if (!['view', 'edit_pet', 'pet_form'].some((key) => oldUrl.searchParams.has(key))
+        && ['analysis', 'pets', 'requests', 'users', 'pet-form'].includes(oldSection)) {
+        oldUrl.searchParams.set('view', oldSection);
+        location.replace(oldUrl);
+    } else {
+        initializeAdmin();
+    }
 })();

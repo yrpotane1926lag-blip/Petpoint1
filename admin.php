@@ -34,7 +34,7 @@ function adminPageCount(int $total): int
 
 function adminListUrl(array $query, string $section, array $changes = []): string
 {
-    return 'admin.php?' . http_build_query(array_replace($query, $changes)) . '#' . $section;
+    return 'admin.php?' . http_build_query(array_replace($query, $changes, ['view' => $section])) . '#' . $section;
 }
 
 function renderAdminPagination(array $query, string $section, string $pageKey, int $total, string $unit): void
@@ -412,13 +412,28 @@ if (isset($_GET['edit_pet'])) {
         exit();
     }
 }
-$showPetForm = $editPet !== null || ($_GET['pet_form'] ?? '') === 'add';
-$petFormTitle = $editPet ? 'Edit Pet' : 'Add New Pet';
-if (!$showPetForm):
-$decisionFlash = $_SESSION['decision_flash'] ?? '';
-unset($_SESSION['decision_flash']);
+$adminViews = [
+    'dashboard' => 'Dashboard',
+    'analysis' => 'Data Analytics',
+    'pet-form' => 'Add New Pet',
+    'pets' => 'Manage Pets',
+    'requests' => 'Adoption Requests',
+    'users' => 'User Management',
+];
+$requestedView = $_GET['view'] ?? '';
+$adminView = $editPet || ($_GET['pet_form'] ?? '') === 'add' ? 'pet-form'
+    : (is_string($requestedView) && isset($adminViews[$requestedView]) ? $requestedView : 'dashboard');
+$activeNav = $editPet ? 'pets' : $adminView;
+$pageTitle = $editPet ? 'Edit Pet' : $adminViews[$adminView];
 
+if (in_array($adminView, ['dashboard', 'analysis', 'requests'], true)) {
+    $applicationCounts = array_map('intval', array_column(
+        resultRows($conn->query("SELECT status, COUNT(*) AS total FROM adoption_applications GROUP BY status")),
+        'total', 'status'
+    ));
+}
 $pageSize = ADMIN_PAGE_SIZE;
+if ($adminView === 'pets'):
 $petWhere = '';
 $petParams = [];
 if ($listQuery['pet_q'] !== '') {
@@ -432,6 +447,9 @@ $listQuery['pet_page'] = $petPage;
 $petOffset = ($petPage - 1) * $pageSize;
 $pets = adminListResult($conn, "SELECT * FROM pets{$petWhere}
     ORDER BY created_at DESC, id DESC LIMIT {$pageSize} OFFSET {$petOffset}", $petParams);
+elseif ($adminView === 'requests'):
+$decisionFlash = $_SESSION['decision_flash'] ?? '';
+unset($_SESSION['decision_flash']);
 $requestTabs = ['queue' => 'Queues & Waitlists', 'Approved' => 'Approved', 'Completed' => 'Completed', 'Rejected' => 'Rejected', 'Withdrawn' => 'Withdrawn'];
 $requestTab = array_key_exists($listQuery['request_tab'], $requestTabs) ? $listQuery['request_tab'] : 'queue';
 $listQuery['request_tab'] = $requestTab;
@@ -486,6 +504,7 @@ if ($inQueue) {
     }
 }
 
+elseif ($adminView === 'users'):
 $userWhere = '';
 $userParams = [];
 if ($listQuery['user_q'] !== '') {
@@ -499,26 +518,21 @@ $listQuery['user_page'] = $userPage;
 $userOffset = ($userPage - 1) * ADMIN_PAGE_SIZE;
 $users = adminListResult($conn, "SELECT id, name, email, role, phone, created_at FROM users{$userWhere}
     ORDER BY created_at DESC, id DESC LIMIT {$pageSize} OFFSET {$userOffset}", $userParams);
-$activityRows = resultRows($conn->query("SELECT * FROM admin_activity_log ORDER BY created_at DESC LIMIT 25"));
-
+elseif ($adminView === 'dashboard'):
 $totalPets = (int) ($conn->query("SELECT COUNT(*) AS total FROM pets")->fetch_assoc()['total'] ?? 0);
 $availablePets = (int) ($conn->query("SELECT COUNT(*) AS total FROM pets WHERE status = 'Available'")->fetch_assoc()['total'] ?? 0);
 $unavailablePets = (int) ($conn->query("SELECT COUNT(*) AS total FROM pets WHERE status <> 'Available'")->fetch_assoc()['total'] ?? 0);
-$applicationCounts = array_map('intval', array_column(
-    resultRows($conn->query("SELECT status, COUNT(*) AS total FROM adoption_applications GROUP BY status")),
-    'total', 'status'
-));
 $totalApplications = array_sum($applicationCounts);
 $pendingAdoptions = $applicationCounts['Pending'] ?? 0;
 $approvedAdoptions = $applicationCounts['Approved'] ?? 0;
 $rejectedAdoptions = $applicationCounts['Rejected'] ?? 0;
+$totalUsers = (int) ($conn->query("SELECT COUNT(*) AS total FROM users")->fetch_assoc()['total'] ?? 0);
+elseif ($adminView === 'analysis'):
 $outcomeLabels = [...$statusOptions, 'Withdrawn'];
 $outcomeCounts = array_map(static fn ($status) => $applicationCounts[$status] ?? 0, $outcomeLabels);
 $outcomeSummary = implode(', ', array_map(
     static fn ($status, $count) => "{$status}: {$count}", $outcomeLabels, $outcomeCounts
 ));
-$totalUsers = (int) ($conn->query("SELECT COUNT(*) AS total FROM users")->fetch_assoc()['total'] ?? 0);
-
 $statusRows = resultRows($conn->query("SELECT status AS label, COUNT(*) AS total FROM pets GROUP BY status ORDER BY total DESC"));
 $genderRows = resultRows($conn->query("SELECT gender AS label, COUNT(*) AS total FROM pets GROUP BY gender ORDER BY total DESC"));
 $typeRows = resultRows($conn->query("SELECT type AS label, COUNT(*) AS total FROM pets GROUP BY type ORDER BY total DESC"));
@@ -531,10 +545,8 @@ $chartTypeValues = array_map('intval', array_column($typeRows, 'total'));
 $chartMonthlyRows = array_reverse($monthlyRows);
 $chartMonthlyLabels = array_column($chartMonthlyRows, 'label');
 $chartMonthlyValues = array_map('intval', array_column($chartMonthlyRows, 'total'));
-$maxMonthly = 1;
-foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['total']); }
 endif;
-$addPetUrl = adminListUrl($listQuery, 'pet-form', ['pet_form' => 'add']);
+$addPetUrl = adminListUrl($listQuery, 'pet-form');
 $petListUrl = adminListUrl($listQuery, 'pets');
 ?>
 <!DOCTYPE html>
@@ -542,7 +554,7 @@ $petListUrl = adminListUrl($listQuery, 'pets');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PetPoint | <?= $showPetForm ? $petFormTitle : 'Admin Dashboard' ?></title>
+    <title>PetPoint | <?= e($pageTitle) ?></title>
     <link rel="stylesheet" href="admin.css?v=<?= filemtime(__DIR__ . '/admin.css') ?>">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
     <link rel="stylesheet" href="page-actions.css?v=<?= filemtime(__DIR__ . '/page-actions.css') ?>">
@@ -551,31 +563,31 @@ $petListUrl = adminListUrl($listQuery, 'pets');
 </head>
 <body>
 <div class="admin-wrapper">
-    <nav class="sidebar">
+    <nav class="sidebar" aria-label="Admin">
         <div class="sidebar-logo"><span><span aria-hidden="true">&#128062;</span>&nbsp;PetPoint Admin</span></div>
         <ul>
-            <li><a href="admin.php#dashboard"><span class="nav-paw" aria-hidden="true">🐾</span>Dashboard</a></li>
-            <li><a href="admin.php#analysis"><span class="nav-paw" aria-hidden="true">🐾</span>Data Analytics</a></li>
-            <li><a href="admin.php?pet_form=add#pet-form"><span class="nav-paw" aria-hidden="true">🐾</span>Add New Pet</a></li>
-            <li><a href="admin.php#pets"><span class="nav-paw" aria-hidden="true">🐾</span>Manage Pets</a></li>
-            <li><a href="admin.php#requests"><span class="nav-paw" aria-hidden="true">🐾</span>Adoption Requests</a></li>
-            <li><a href="admin.php#users"><span class="nav-paw" aria-hidden="true">🐾</span>Users</a></li>
+            <?php foreach ($adminViews as $view => $label): ?>
+                <li><a href="<?= e(adminListUrl([], $view)) ?>" data-live-link data-admin-nav="<?= e($view) ?>"<?= $activeNav === $view ? ' aria-current="page"' : '' ?>><span class="nav-paw" aria-hidden="true">&#128062;</span><?= e($label) ?></a></li>
+            <?php endforeach; ?>
             <li><a href="profile.php"><span class="nav-paw" aria-hidden="true">🐾</span>My Profile</a></li>
             <li><a href="adopt.php"><span class="nav-paw" aria-hidden="true">🐾</span>User Page</a></li>
         </ul>
         <div class="sidebar-footer"><a href="logout.php"><span class="nav-paw" aria-hidden="true">🐾</span>Sign Out</a></div>
     </nav>
 
-    <main class="content" id="dashboard" data-live-page>
-        <?php if (!$showPetForm): ?>
+    <main class="content"<?= $adminView === 'dashboard' ? ' id="dashboard"' : '' ?> data-live-page data-admin-view="<?= e($activeNav) ?>" data-admin-title="<?= e($pageTitle) ?>">
+        <?php if ($adminView === 'dashboard'): ?>
         <header class="content-header"><div><h1>Welcome back, Admin!</h1><p>Manage listings, adoption requests, users, and reports.</p></div><div class="content-actions"><a href="profile.php" class="admin-profile-shortcut" title="My Profile"><?= e(strtoupper(substr($_SESSION['name'] ?? 'A', 0, 1))) ?></a><a class="btn-add" href="<?= e($addPetUrl) ?>">+ Add New Pet</a></div></header>
         <div class="stats-container">
             <div class="stat-card"><h3><?= $totalPets ?></h3><p>Total Pets</p></div><div class="stat-card"><h3><?= $availablePets ?></h3><p>Available Pets</p></div><div class="stat-card"><h3><?= $unavailablePets ?></h3><p>Not Available</p></div><div class="stat-card"><h3><?= $totalApplications ?></h3><p>Total Applications</p></div><div class="stat-card"><h3><?= $pendingAdoptions ?></h3><p>Pending</p></div><div class="stat-card"><h3><?= $approvedAdoptions ?></h3><p>Approved</p></div><div class="stat-card"><h3><?= $rejectedAdoptions ?></h3><p>Rejected</p></div><div class="stat-card"><h3><?= $totalUsers ?></h3><p>Users</p></div>
         </div>
 
+        <?php elseif ($adminView === 'analysis'): ?>
         <section class="analysis-section" id="analysis">
-            <p><a class="btn-add" href="admin.php?export=applications">Download Applications</a></p>
-            <h2>Data Analytics</h2>
+            <header class="admin-view-header">
+                <h1>Data Analytics</h1>
+                <a class="btn-add" href="admin.php?export=applications">Download Applications</a>
+            </header>
             <div class="analysis-grid">
                 <div class="analysis-card"><h3>Pet Availability</h3><?php foreach ($statusRows as $row): ?><div class="metric-row"><span><?= e($row['label']) ?></span><strong><?= (int) $row['total'] ?></strong></div><?php endforeach; ?></div>
                 <div class="analysis-card"><h3>Gender Count</h3><?php foreach ($genderRows as $row): ?><div class="metric-row"><span><?= e($row['label']) ?></span><strong><?= (int) $row['total'] ?></strong></div><?php endforeach; ?></div>
@@ -588,9 +600,9 @@ $petListUrl = adminListUrl($listQuery, 'pets');
             </div>
         </section>
 
-        <?php else: ?>
+        <?php elseif ($adminView === 'pet-form'): ?>
         <section class="form-container" id="pet-form" aria-labelledby="pet-form-title">
-            <h1 id="pet-form-title"><?= $petFormTitle ?></h1>
+            <h1 id="pet-form-title"><?= e($pageTitle) ?></h1>
             <form method="post" class="pet-form" enctype="multipart/form-data" action="<?= e($petListUrl) ?>">
                 <input type="hidden" name="pet_id" value="<?= (int) ($editPet['id'] ?? 0) ?>">
                 <fieldset class="pet-form-section">
@@ -647,15 +659,14 @@ $petListUrl = adminListUrl($listQuery, 'pets');
                 </div>
             </form>
         </section>
-        <?php endif; ?>
-
-        <?php if (!$showPetForm): ?>
+        <?php elseif ($adminView === 'pets'): ?>
         <section class="table-container" id="pets">
-            <header class="pet-list-header">
-                <h2>Pet Listings</h2>
+            <header class="admin-view-header">
+                <h1>Pet Listings</h1>
                 <a class="btn-add" href="<?= e($addPetUrl) ?>">+ Add New Pet</a>
             </header>
             <form method="get" action="admin.php#pets" class="admin-list-search" role="search" aria-label="Search pet listings">
+                <input type="hidden" name="view" value="pets">
                 <?php foreach (array_diff_key($listQuery, ['pet_q' => true, 'pet_page' => true]) as $key => $value): ?>
                     <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $value) ?>">
                 <?php endforeach; ?>
@@ -674,9 +685,10 @@ $petListUrl = adminListUrl($listQuery, 'pets');
             <?php renderAdminPagination($listQuery, 'pets', 'pet_page', $petTotal, 'pets'); ?>
         </section>
 
+        <?php elseif ($adminView === 'requests'): ?>
         <section class="table-container" id="requests">
             <div class="request-toolbar">
-                <h2>Adoption Requests</h2>
+                <h1>Adoption Requests</h1>
                 <form method="post" id="bulk-decisions" action="<?= e(adminListUrl($listQuery, 'requests')) ?>">
                     <input type="hidden" name="decision_csrf" value="<?= e($_SESSION['decision_csrf']) ?>">
                     <input type="hidden" name="decisions" value="{}">
@@ -694,6 +706,7 @@ $petListUrl = adminListUrl($listQuery, 'pets');
                 <?php endforeach; ?>
             </nav>
             <form method="get" action="admin.php#requests" class="admin-list-search" role="search" aria-label="Search adoption requests">
+                <input type="hidden" name="view" value="requests">
                 <?php foreach (array_diff_key($listQuery, ['request_q' => true, 'request_page' => true]) as $key => $value): ?>
                     <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $value) ?>">
                 <?php endforeach; ?>
@@ -798,9 +811,11 @@ $petListUrl = adminListUrl($listQuery, 'pets');
             <?php renderAdminPagination($listQuery, 'requests', 'request_page', $requestTotal, $inQueue ? 'pets' : 'requests'); ?>
         </section>
 
+        <?php elseif ($adminView === 'users'): ?>
         <section class="table-container" id="users">
-            <h2>User Management</h2>
+            <header class="admin-view-header"><h1>User Management</h1></header>
             <form method="get" action="admin.php#users" class="admin-list-search" role="search" aria-label="Search user accounts">
+                <input type="hidden" name="view" value="users">
                 <?php foreach (array_diff_key($listQuery, ['user_q' => true, 'user_page' => true]) as $key => $value): ?>
                     <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $value) ?>">
                 <?php endforeach; ?>
@@ -844,6 +859,8 @@ $petListUrl = adminListUrl($listQuery, 'pets');
             <?php endif; ?>
             <?php renderAdminPagination($listQuery, 'users', 'user_page', $userTotal, 'accounts'); ?>
         </section>
+        <?php endif; ?>
+        <?php if ($adminView === 'analysis'): ?>
         <script id="admin-chart-data" type="application/json"><?= json_encode([
             'statusLabels' => $chartStatusLabels,
             'statusValues' => $chartStatusValues,

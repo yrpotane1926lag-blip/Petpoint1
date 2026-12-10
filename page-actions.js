@@ -86,7 +86,7 @@
 
     document.addEventListener("click", (event) => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        const link = event.target.closest("main[data-live-page] a[href]");
+        const link = event.target.closest("main[data-live-page] a[href], a[data-live-link][href]");
         if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
         const url = new URL(link.href);
         if (!localPage(url) || url.searchParams.has("export") || url.searchParams.has("download_id_proof")) return;

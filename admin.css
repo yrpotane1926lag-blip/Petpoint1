@@ -79,7 +79,7 @@
 
         .nav-paw { margin-inline-end: 0.3em; }
 
-        .sidebar ul li a.active, 
+        .sidebar ul li a[aria-current="page"],
         .sidebar ul li a:hover {
             background: var(--secondary-color);
             color: white;
@@ -519,7 +519,6 @@
 .bar-row b { display: block; height: 100%; border-radius: inherit; background: var(--primary-orange); }
 .table-container input, .table-container select { border: 1px solid #ddd; border-radius: 8px; padding: 8px 10px; font: inherit; }
 .request-toolbar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-block: 12px; background: var(--white); border-bottom: 1px solid #e9dfdc; }
-#requests .request-toolbar h2 { margin: 0; }
 #bulk-decisions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 #pending-decisions { color: var(--text-light); font-size: 0.85rem; }
 #pending-decisions:empty { display: none; }
@@ -562,9 +561,9 @@
 .list-search-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .list-search-controls input { flex: 1 1 160px; min-width: 0; max-width: 380px; min-height: 42px; }
 .list-search-controls .btn-add { min-height: 42px; padding-block: 8px; }
-.pet-list-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.pet-list-header h2 { margin: 0; }
-#pet-form-title { margin: 0 0 18px; }
+.admin-view-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.admin-view-header h1, .request-toolbar h1, #pet-form-title { margin: 0; font-size: 1.5rem; color: var(--primary-color); }
+#pet-form-title { margin-bottom: 18px; }
 #pet-form .form-actions { flex-wrap: wrap; }
 .list-search-controls a, .list-page-links a { color: var(--primary-color); }
 .list-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; font-size: 0.88rem; color: var(--text-light); }
