@@ -52,7 +52,11 @@
             const bottom = fitsTogether ? groupBottom : target.bottom;
             if (!align && top >= visibleTop && bottom <= visibleBottom) return;
             const inset = Math.max(0, (room - (bottom - top)) / 2);
-            window.scrollBy({ top: top - (visibleTop + inset), behavior: "instant" });
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            window.scrollBy({
+                top: top - (visibleTop + inset),
+                behavior: align && !reduceMotion ? "smooth" : "instant"
+            });
         });
     }
 
