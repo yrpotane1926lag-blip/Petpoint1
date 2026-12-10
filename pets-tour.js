@@ -12,6 +12,8 @@
     let currentStep = 0;
     let returnFocus = false;
     let highlighted = [];
+    let scrollTarget = null;
+    let revealFrame = 0;
 
     function syncHelp() {
         document.querySelectorAll("[data-open-pets-tour]").forEach((help) => {
@@ -21,45 +23,61 @@
     }
 
     function clearHighlights() {
+        cancelAnimationFrame(revealFrame);
         highlighted.forEach((element) => element.classList.remove("pets-tour-highlight"));
         highlighted = [];
+        scrollTarget = null;
     }
 
-    function revealHighlights() {
-        if (!highlighted.length || currentStep === 2) return;
-        const boxes = highlighted.map((element) => element.getBoundingClientRect());
-        const panel = tour.getBoundingClientRect();
-        const header = document.querySelector(".user-navbar")?.getBoundingClientRect();
-        const top = Math.min(...boxes.map((box) => box.top));
-        const bottom = Math.max(...boxes.map((box) => box.bottom));
-        const visibleTop = Math.max(0, header?.bottom ?? 0) + 10;
-        const overlapsPanel = boxes.some((box) => box.left < panel.right && box.right > panel.left);
-        const visibleBottom = (overlapsPanel ? panel.top : window.innerHeight) - 10;
-        if (top >= visibleTop && bottom <= visibleBottom) return;
-
-        const available = Math.max(0, visibleBottom - visibleTop - (bottom - top));
-        window.scrollBy({ top: top - (visibleTop + Math.min(available / 2, 24)), behavior: "instant" });
+    function revealHighlights(align = false) {
+        cancelAnimationFrame(revealFrame);
+        revealFrame = requestAnimationFrame(() => {
+            if (tour.hidden || !scrollTarget || currentStep === 2) return;
+            const viewport = window.visualViewport;
+            const viewportTop = viewport?.offsetTop ?? 0;
+            const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+            const panel = tour.getBoundingClientRect();
+            const target = scrollTarget.getBoundingClientRect();
+            const boxes = highlighted.map((element) => element.getBoundingClientRect());
+            const headerBottom = document.querySelector(".user-navbar")?.getBoundingClientRect().bottom ?? viewportTop;
+            const visibleTop = Math.max(viewportTop, headerBottom) + 12;
+            const overlapsPanel = boxes.some((box) => box.left < panel.right && box.right > panel.left);
+            const visibleBottom = Math.min(viewportBottom, overlapsPanel ? panel.top : viewportBottom) - 12;
+            const room = visibleBottom - visibleTop;
+            const groupTop = Math.min(...boxes.map((box) => box.top));
+            const groupBottom = Math.max(...boxes.map((box) => box.bottom));
+            // When both parts cannot fit, keep the actual action above the tour panel.
+            const fitsTogether = groupBottom - groupTop <= room;
+            const top = fitsTogether ? groupTop : target.top;
+            const bottom = fitsTogether ? groupBottom : target.bottom;
+            if (!align && top >= visibleTop && bottom <= visibleBottom) return;
+            const inset = Math.max(0, (room - (bottom - top)) / 2);
+            window.scrollBy({ top: top - (visibleTop + inset), behavior: "instant" });
+        });
     }
 
-    function highlightStep(reveal) {
+    function highlightStep(reveal, align = false) {
         clearHighlights();
         if (tour.hidden) return;
         if (currentStep === 0) {
             highlighted = [document.querySelector(".pet-filter-main")];
+            scrollTarget = highlighted[0]?.querySelector("button[type=submit]");
         } else if (currentStep === 1) {
             const apply = document.querySelector(".pet-listing-section:not(.pet-recommendations) [data-open-adopt]");
             highlighted = apply
                 ? [apply, apply.closest(".pet-card")?.querySelector(".pet-queue-count")]
                 : [document.querySelector(".pet-status-tabs")];
+            scrollTarget = apply;
         } else {
             highlighted = [document.querySelector(".user-navbar .navbar-profile")];
         }
         highlighted = highlighted.filter(Boolean);
+        scrollTarget ??= highlighted[0];
         highlighted.forEach((element) => element.classList.add("pets-tour-highlight"));
-        if (reveal) revealHighlights();
+        if (reveal) revealHighlights(align);
     }
 
-    function showStep(index, focusHeading) {
+    function showStep(index, focusHeading, align = false) {
         currentStep = index;
         steps.forEach((step, position) => { step.hidden = index !== position; });
         progress.textContent = "Step " + (index + 1) + " of " + steps.length;
@@ -67,7 +85,7 @@
         next.hidden = index === steps.length - 1;
         done.hidden = !next.hidden;
         if (focusHeading) steps[index].querySelector("h2").focus({ preventScroll: true });
-        highlightStep(true);
+        highlightStep(true, align);
     }
 
     function open(fromHelp) {
@@ -97,14 +115,14 @@
         link.addEventListener("click", (event) => {
             if (!highlighted.length) return;
             event.preventDefault();
-            revealHighlights();
+            revealHighlights(true);
         });
     });
     tour.addEventListener("keydown", (event) => {
         if (event.key === "Escape") close();
     });
-    back.addEventListener("click", () => showStep(currentStep - 1, true));
-    next.addEventListener("click", () => showStep(currentStep + 1, true));
+    back.addEventListener("click", () => showStep(currentStep - 1, true, true));
+    next.addEventListener("click", () => showStep(currentStep + 1, true, true));
     skip.addEventListener("click", close);
     done.addEventListener("click", close);
 

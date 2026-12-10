@@ -85,5 +85,5 @@ body:has(.modal.is-open, .support-dialog[open]) .pets-tour { visibility: hidden;
 @media (max-width: 680px) {
     .pet-browse-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
     .pets-help { justify-self: end; }
-    .pets-tour { padding: 12px; }
+    .pets-tour { max-height: 40dvh; padding: 12px; }
 }
