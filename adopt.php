@@ -374,6 +374,7 @@ $addressRequired = true;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PetPoint | Adopt</title>
     <link rel="stylesheet" href="adopt.css?v=<?= filemtime(__DIR__ . '/adopt.css') ?>">
+    <link rel="stylesheet" href="pets-tour.css?v=<?= filemtime(__DIR__ . '/pets-tour.css') ?>">
     <link rel="stylesheet" href="page-actions.css?v=<?= filemtime(__DIR__ . '/page-actions.css') ?>">
     <link rel="stylesheet" href="site-footer.css?v=<?= filemtime(__DIR__ . '/site-footer.css') ?>">
     <link rel="stylesheet" href="contact.css?v=<?= filemtime(__DIR__ . '/contact.css') ?>">
@@ -383,6 +384,7 @@ $addressRequired = true;
     <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
     <script src="adopt.js?v=<?= filemtime(__DIR__ . '/adopt.js') ?>" defer></script>
     <script src="page-actions.js?v=<?= filemtime(__DIR__ . '/page-actions.js') ?>" defer></script>
+    <script src="pets-tour.js?v=<?= filemtime(__DIR__ . '/pets-tour.js') ?>" defer></script>
     <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
 <body class="pet-browse-page">
@@ -404,11 +406,16 @@ $addressRequired = true;
 
         <div class="pet-search-band" id="pet-search">
         <?php if ($flash): ?><div class="flash-message" role="status" <?= $applicationSubmitted ? 'data-application-submitted' : '' ?>><?= e($flash) ?></div><?php endif; ?>
+        <div class="pet-browse-tools">
         <nav class="pet-status-tabs" aria-label="Pet availability">
             <?php foreach ($petTabs as $value => $label): ?>
                 <a href="<?= e(petBrowseUrl($browseQuery, ['tab' => $value, 'page' => 1])) ?>" <?= $tab === $value ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
             <?php endforeach; ?>
         </nav>
+            <button class="pets-help" type="button" data-open-pets-tour aria-controls="pets-tour" aria-expanded="false" hidden>
+                <i class="fa-regular fa-circle-question" aria-hidden="true"></i> Help
+            </button>
+        </div>
 
         <form class="filter-bar pet-browse-filters" method="get" action="adopt.php#pet-search" role="search" aria-label="Search pets">
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
@@ -495,6 +502,7 @@ $addressRequired = true;
 
     </main>
 
+    <?php require __DIR__ . '/pets-tour.php'; ?>
     <?php require __DIR__ . '/site-footer.php'; ?>
 
     <div class="modal" id="adoptModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="adoptionApplicationTitle" aria-describedby="adoptPetName">
