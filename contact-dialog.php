@@ -4,8 +4,8 @@
         <button type="button" class="support-dialog-close" data-close-contact aria-label="Close contact form">&times;</button>
         <h2 id="contactModalTitle">Contact Us</h2>
         <div class="support-direct">
-            <a href="mailto:<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?></a>
-            <a href="tel:<?= htmlspecialchars($contactNumber, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($contactNumber, ENT_QUOTES, 'UTF-8') ?></a>
+            <a href="mailto:<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span><?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?></span></a>
+            <a href="tel:<?= htmlspecialchars($contactNumber, ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i><span><?= htmlspecialchars($contactNumber, ENT_QUOTES, 'UTF-8') ?></span></a>
         </div>
         <form method="post" action="send-contact.php" class="support-form">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['contact_csrf'], ENT_QUOTES, 'UTF-8') ?>">

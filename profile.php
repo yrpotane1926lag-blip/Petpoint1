@@ -297,9 +297,9 @@ require __DIR__ . '/user-navbar.php';
             <div class="profile-hero-identity">
                 <h1><?= e($profileName) ?></h1>
                 <dl class="profile-hero-contact">
-                    <div><dt>Email</dt><dd><?= e($profileEmail) ?></dd></div>
-                    <?php if ($profilePhone !== ''): ?><div><dt>Phone</dt><dd><?= e($profilePhone) ?></dd></div><?php endif; ?>
-                    <?php if ($profileAddress !== ''): ?><div><dt>Address</dt><dd><?= e($profileAddress) ?></dd></div><?php endif; ?>
+                    <div><dt><i class="fa-solid fa-envelope" aria-hidden="true"></i> Email</dt><dd><?= e($profileEmail) ?></dd></div>
+                    <?php if ($profilePhone !== ''): ?><div><dt><i class="fa-solid fa-phone" aria-hidden="true"></i> Phone</dt><dd><?= e($profilePhone) ?></dd></div><?php endif; ?>
+                    <?php if ($profileAddress !== ''): ?><div><dt><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Address</dt><dd><?= e($profileAddress) ?></dd></div><?php endif; ?>
                 </dl>
             </div>
         </div>

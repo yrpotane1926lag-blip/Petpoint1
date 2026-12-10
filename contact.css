@@ -23,10 +23,17 @@ body:has(.support-dialog[open]) { overflow: hidden; }
 }
 
 .support-direct a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
     color: var(--primary-color);
     text-decoration: underline;
     overflow-wrap: anywhere;
 }
+
+.support-direct i { flex: 0 0 1em; text-align: center; }
+.support-direct span { min-width: 0; }
 
 .support-dialog-close {
     position: absolute;

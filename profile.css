@@ -48,7 +48,8 @@
 .profile-hero-identity { min-width: 0; }
 .profile-hero-contact { display: grid; gap: 4px; margin-top: 8px; color: #5f4e50; font-size: 0.875rem; }
 .profile-hero-contact > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.profile-hero-contact dt { font-weight: 600; }
+.profile-hero-contact dt { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.profile-hero-contact dt i { width: 1em; color: var(--primary-color); text-align: center; }
 .profile-hero-contact dd { min-width: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 1120px) {
