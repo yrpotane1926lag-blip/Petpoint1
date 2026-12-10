@@ -7,7 +7,6 @@
             <li class="nav-item"><a href="index.php#about" class="nav-link"><span class="nav-paw" aria-hidden="true">&#128062;</span>About</a></li>
             <li class="nav-item"><a href="adopt.php#pets" class="nav-link" <?= $navPage === 'pets' ? 'aria-current="page"' : '' ?>><span class="nav-paw" aria-hidden="true">&#128062;</span>Pets</a></li>
             <li class="nav-item"><a href="profile.php" class="nav-link" <?= $navPage === 'profile' ? 'aria-current="page"' : '' ?>><span class="nav-paw" aria-hidden="true">&#128062;</span>My Profile</a></li>
-            <li class="nav-item"><a href="terms.php#adoption-terms" class="nav-link open-policy-modal"><span class="nav-paw" aria-hidden="true">&#128062;</span>Terms</a></li>
             <li class="nav-item"><a href="adopt.php#contact" class="nav-link open-contact-modal"><span class="nav-paw" aria-hidden="true">&#128062;</span>Contact Us</a></li>
         </ul>
         <div class="nav-auth">
