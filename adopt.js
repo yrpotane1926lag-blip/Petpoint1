@@ -20,6 +20,14 @@ const policyModal = document.querySelector("#policyModal");
 const privacyModal = document.querySelector("#privacyModal");
 const policyTriggers = new WeakMap();
 
+document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-open-delete-account]")) {
+        document.getElementById("delete-account-dialog")?.showModal();
+    } else if (event.target.closest("[data-close-delete-account]")) {
+        document.getElementById("delete-account-dialog")?.close();
+    }
+});
+
 function syncOtherAnswer(select) {
     const other = select.closest(".adoption-choice").querySelector(".adoption-other");
     const input = other.querySelector("textarea");

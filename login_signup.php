@@ -115,6 +115,8 @@ try {
                     redirectWithError('login', 'Your email is not verified yet. <a href="verify_email.php">Enter your signup code</a> before signing in.');
                 }
                 $role = strtoupper($user['role']);
+                session_regenerate_id(true);
+                $_SESSION['user_id'] = (int) $user['id'];
                 $_SESSION['name'] = $user['name'];
                 $_SESSION['email'] = $user['email'];
                 $_SESSION['role'] = $role;

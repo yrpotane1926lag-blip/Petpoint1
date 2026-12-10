@@ -50,6 +50,7 @@ if ($user) {
 }
 
 session_regenerate_id(true);
+$_SESSION['user_id'] = (int) $user['id'];
 $_SESSION['name'] = $user['name'];
 $_SESSION['email'] = $user['email'];
 $_SESSION['role'] = strtoupper($user['role']);

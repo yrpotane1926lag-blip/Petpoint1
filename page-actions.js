@@ -97,7 +97,8 @@
 
     document.addEventListener("submit", (event) => {
         const form = event.target;
-        if (event.defaultPrevented || !(form.closest("main[data-live-page]") || form.matches("[data-live-form]"))) return;
+        if (event.defaultPrevented || form.hasAttribute("data-native-submit")
+            || !(form.closest("main[data-live-page]") || form.matches("[data-live-form]"))) return;
         const method = form.method.toLowerCase();
         if (method !== "get" && method !== "post") return;
         const url = new URL(form.action);

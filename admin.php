@@ -3,7 +3,9 @@ session_start();
 require_once 'config.php';
 require_once 'mailer.php';
 
-if (!isset($_SESSION['email']) || ($_SESSION['role'] ?? '') !== 'ADMIN') {
+require_once __DIR__ . '/user-session.php';
+requireCurrentUser($conn);
+if (($_SESSION['role'] ?? '') !== 'ADMIN') {
     header("Location: index.php");
     exit();
 }
@@ -264,6 +266,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     if ($application['status'] === 'Completed') {
                         throw new DomainException("Completed application #{$id} is read-only. No decisions were saved.");
+                    }
+                    if (str_ends_with($application['user_email'], '@petpoint.invalid')) {
+                        throw new DomainException("Application #{$id} belongs to a deleted account and is read-only.");
                     }
                     if ($status === 'Completed' && $application['status'] !== 'Approved') {
                         throw new DomainException("Approve application #{$id} before marking it completed. No decisions were saved.");
@@ -708,7 +713,7 @@ foreach ($monthlyRows as $row) { $maxMonthly = max($maxMonthly, (int) $row['tota
                                 <p><?= e($request['pet_name']) ?> &middot; <?= e($request['type']) ?> &middot; <?= e($request['breed']) ?></p>
                                 <button class="screening-open" type="button" data-screening="screening-<?= $requestId ?>" aria-haspopup="dialog">View details</button>
                             </div>
-                            <?php if ($request['status'] !== 'Completed'): ?>
+                            <?php if ($request['status'] !== 'Completed' && !str_ends_with($request['user_email'], '@petpoint.invalid')): ?>
                             <div class="decision-form" data-decision-id="<?= $requestId ?>">
                                 <label for="request-status-<?= $requestId ?>">Decision</label>
                                 <select id="request-status-<?= $requestId ?>">

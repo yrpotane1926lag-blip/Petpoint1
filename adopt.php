@@ -6,10 +6,8 @@ require_once __DIR__ . '/phone.php';
 require_once __DIR__ . '/philippine-address.php';
 require_once __DIR__ . '/adoption-questions.php';
 
-if (!isset($_SESSION['email'])) {
-    header("Location: index.php");
-    exit();
-}
+require_once __DIR__ . '/user-session.php';
+$userId = requireCurrentUser($conn);
 
 require __DIR__ . '/support-contact.php';
 $userEmail = $_SESSION['email'];
@@ -154,6 +152,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         try {
             $conn->begin_transaction();
+            $account = $conn->prepare('SELECT id FROM users WHERE id = ? AND email = ? FOR UPDATE');
+            $account->execute([$userId, $userEmail]);
+            if (!$account->get_result()->num_rows) {
+                $conn->rollback();
+                requireCurrentUser($conn);
+                exit();
+            }
             // Serialize applications and admin selections for this pet.
             $petLookup = $conn->prepare("SELECT name, breed, type, status FROM pets WHERE id = ? FOR UPDATE");
             $petLookup->execute([$petId]);

@@ -1,5 +1,8 @@
 <?php
 session_start();
+if (!isset($_SESSION['user_id'])) {
+    unset($_SESSION['name'], $_SESSION['email'], $_SESSION['role']);
+}
 require __DIR__ . '/support-contact.php';
 $googleClientId = getenv('PETPOINT_GOOGLE_CLIENT_ID') ?: '';
 if (empty($_SESSION['google_login_csrf'])) {

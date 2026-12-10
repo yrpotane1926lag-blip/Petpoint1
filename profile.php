@@ -4,10 +4,9 @@ require_once 'config.php';
 require_once __DIR__ . '/phone.php';
 require_once __DIR__ . '/philippine-address.php';
 
-if (!isset($_SESSION['email'])) {
-    header("Location: index.php");
-    exit();
-}
+require_once __DIR__ . '/user-session.php';
+require_once __DIR__ . '/delete-account.php';
+$userId = requireCurrentUser($conn);
 
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 
@@ -118,6 +117,24 @@ unset($_SESSION['flash_message'], $_SESSION['profile_flash_error'], $_SESSION['p
 $_SESSION['profile_photo_token'] ??= bin2hex(random_bytes(32));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['delete_own_account'])) {
+        $token = $_POST['delete_account_token'] ?? null;
+        $password = $_POST['delete_account_password'] ?? null;
+        $error = !is_string($token) || !is_string($password) || !isset($_SESSION['delete_account_token'])
+            || !hash_equals($_SESSION['delete_account_token'], $token)
+            ? 'Your confirmation could not be verified. Please try again.'
+            : deleteOwnAccount($conn, $userId, $sessionEmail, $password);
+        if ($error !== null) {
+            $_SESSION['flash_message'] = $error;
+            $_SESSION['profile_flash_error'] = true;
+            header('Location: profile.php?tab=settings', true, 303);
+            exit();
+        }
+        $_SESSION = ['login_success' => 'Your account was deleted.', 'active_form' => 'login'];
+        session_regenerate_id(true);
+        header('Location: index.php', true, 303);
+        exit();
+    }
     if (($_GET['profile_photo'] ?? '') === '1') {
         [$_SESSION['flash_message'], $_SESSION['profile_flash_error']] = updateProfilePhoto(
             $conn, $sessionEmail, isset($_POST['remove_profile_photo'])
@@ -196,6 +213,9 @@ $profileName = $user['name'] ?? ($_SESSION['name'] ?? 'User');
 $hasProfilePhoto = !empty($user['has_profile_photo']);
 $profileEmail = $user['email'] ?? ($_SESSION['email'] ?? '');
 $profileRole = strtoupper($user['role'] ?? ($_SESSION['role'] ?? 'USER'));
+if ($tab === 'settings' && $profileRole === 'USER') {
+    $_SESSION['delete_account_token'] ??= bin2hex(random_bytes(32));
+}
 require __DIR__ . '/support-contact.php';
 $profilePhone = $user['phone'] ?? '';
 $normalizedProfilePhone = normalizePhilippineMobile($profilePhone);
@@ -274,7 +294,14 @@ require __DIR__ . '/user-navbar.php';
                 <i class="uil uil-user"></i>
                 <?php if ($hasProfilePhoto): ?><img src="profile.php?photo=1" alt=""><?php endif; ?>
             </div>
-            <h1><?= e($profileName) ?></h1>
+            <div class="profile-hero-identity">
+                <h1><?= e($profileName) ?></h1>
+                <dl class="profile-hero-contact">
+                    <div><dt>Email</dt><dd><?= e($profileEmail) ?></dd></div>
+                    <?php if ($profilePhone !== ''): ?><div><dt>Phone</dt><dd><?= e($profilePhone) ?></dd></div><?php endif; ?>
+                    <?php if ($profileAddress !== ''): ?><div><dt>Address</dt><dd><?= e($profileAddress) ?></dd></div><?php endif; ?>
+                </dl>
+            </div>
         </div>
         <a class="profile-outline-action" href="adopt.php#pets">Browse Pets</a>
     </section>
@@ -450,6 +477,24 @@ require __DIR__ . '/user-navbar.php';
                     </dl>
                 </section>
             </div>
+            <?php if ($profileRole === 'USER'): ?>
+                <section class="profile-delete-section">
+                    <h3>Delete Account</h3>
+                    <button type="button" class="profile-delete-button" data-open-delete-account>Delete My Account</button>
+                </section>
+                <dialog class="profile-delete-dialog" id="delete-account-dialog" aria-labelledby="delete-account-heading">
+                    <h3 id="delete-account-heading">Permanently delete your account?</h3>
+                    <p>Your profile and saved pets will be removed. Closed applications remain in staff records. You cannot delete your account while an application is active.</p>
+                    <form method="post" action="profile.php?tab=settings" class="profile-form" data-native-submit>
+                        <input type="hidden" name="delete_account_token" value="<?= e($_SESSION['delete_account_token']) ?>">
+                        <label>Current password<input type="password" name="delete_account_password" autocomplete="current-password" required></label>
+                        <div class="profile-form-actions">
+                            <button type="button" class="profile-outline-action" data-close-delete-account autofocus>Cancel</button>
+                            <button type="submit" class="profile-delete-button" name="delete_own_account" value="1">Confirm Deletion</button>
+                        </div>
+                    </form>
+                </dialog>
+            <?php endif; ?>
         </section>
     <?php endif; ?>
 </main>

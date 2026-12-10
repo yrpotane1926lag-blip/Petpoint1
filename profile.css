@@ -45,6 +45,11 @@
 }
 
 .profile-workspace .profile-hero > a { flex-shrink: 0; }
+.profile-hero-identity { min-width: 0; }
+.profile-hero-contact { display: grid; gap: 4px; margin-top: 8px; color: #5f4e50; font-size: 0.875rem; }
+.profile-hero-contact > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.profile-hero-contact dt { font-weight: 600; }
+.profile-hero-contact dd { min-width: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 1120px) {
     .profile-workspace .profile-hero { align-items: flex-start; }
@@ -196,6 +201,31 @@
 .profile-workspace .profile-flash-error { background: #ffebee; color: #a02121; border-color: #e4a3a8; }
 .profile-settings-grid input[readonly] { background: #efebea; }
 .profile-settings-grid .profile-account-meta { margin-top: 18px; overflow-wrap: anywhere; }
+.profile-delete-section { border-top: 1px solid #e2d7d2; padding-block: 18px; }
+.profile-delete-section h3 { margin-bottom: 10px; }
+.profile-delete-button {
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid #9d2630;
+    border-radius: 6px;
+    background: #fff;
+    color: #9d2630;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.profile-delete-dialog {
+    width: min(480px, calc(100% - 28px));
+    max-height: calc(100dvh - 28px);
+    margin: auto;
+    padding: 20px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--primary-color);
+}
+.profile-delete-dialog::backdrop { background: rgba(20, 15, 16, 0.55); }
+.profile-delete-dialog p { margin-block: 10px 16px; }
+.profile-delete-dialog .profile-delete-button { background: #9d2630; color: #fff; }
 .legacy-profile-address { overflow-wrap: anywhere; font-size: 0.875rem; }
 
 .profile-password-field { position: relative; min-width: 0; }
