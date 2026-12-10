@@ -78,7 +78,16 @@ body:has(.modal.is-open, .support-dialog[open]) .pets-tour { visibility: hidden;
     cursor: pointer;
 }
 
-.pets-tour-actions :is([data-tour-next], [data-tour-done]) { border-color: var(--primary-color); background: var(--primary-color); color: #fff; }
+.pets-tour-actions [data-tour-next],
+#profile-tour [data-tour-done],
+.pets-tour .pets-tour-continue { border-color: var(--primary-color); background: var(--primary-color); color: #fff; }
+.pets-tour .pets-tour-continue {
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    text-decoration: none;
+}
 .pets-tour :is(button, a):focus-visible,
 .pets-help:focus-visible { outline: 2px solid #8a4600; outline-offset: 2px; }
 

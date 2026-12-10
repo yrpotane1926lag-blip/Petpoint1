@@ -107,6 +107,7 @@ $tab = $_GET['tab'] ?? 'applications';
 if (!in_array($tab, ['applications', 'favorites', 'settings'], true)) {
     $tab = 'applications';
 }
+$showApplicationsTour = $tab === 'applications' && ($_GET['tour'] ?? '') === 'applications';
 $applicationView = ($_GET['status'] ?? '') === 'past' ? 'past' : 'active';
 $selectedApplication = filter_var($_GET['application'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
@@ -276,6 +277,10 @@ if ($tab === 'favorites') {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.2.0/css/line.css">
     <script src="adopt.js?v=<?= filemtime(__DIR__ . '/adopt.js') ?>" defer></script>
+    <?php if ($showApplicationsTour): ?>
+        <link rel="stylesheet" href="pets-tour.css?v=<?= filemtime(__DIR__ . '/pets-tour.css') ?>">
+        <script src="profile-tour.js?v=<?= filemtime(__DIR__ . '/profile-tour.js') ?>" defer></script>
+    <?php endif; ?>
     <script src="page-actions.js?v=<?= filemtime(__DIR__ . '/page-actions.js') ?>" defer></script>
     <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
@@ -308,7 +313,7 @@ require __DIR__ . '/user-navbar.php';
 
     <nav class="profile-view-nav" aria-label="Profile sections">
         <?php foreach (['applications' => 'Applications', 'favorites' => 'Saved Pets', 'settings' => 'Account Settings'] as $key => $label): ?>
-            <a href="profile.php?tab=<?= $key ?>" <?= $tab === $key ? 'aria-current="page"' : '' ?>><?= $label ?></a>
+            <a href="profile.php?tab=<?= $key ?>" <?= $tab === $key ? 'aria-current="page"' : '' ?> <?= $key === 'applications' ? 'data-applications-tab' : '' ?>><?= $label ?></a>
         <?php endforeach; ?>
     </nav>
 
@@ -498,6 +503,18 @@ require __DIR__ . '/user-navbar.php';
         </section>
     <?php endif; ?>
 </main>
+<?php if ($showApplicationsTour): ?>
+    <section class="pets-tour" id="profile-tour" aria-labelledby="profile-tour-heading" hidden>
+        <p class="pets-tour-progress">Step 3 of 3</p>
+        <div data-tour-step>
+            <h2 id="profile-tour-heading" tabindex="-1">Check your applications</h2>
+            <p>This is the Applications tab. Check Active for a request in progress or Past for a completed or rejected request.</p>
+        </div>
+        <div class="pets-tour-actions">
+            <button type="button" data-tour-done>Done</button>
+        </div>
+    </section>
+<?php endif; ?>
 <?php require __DIR__ . '/site-footer.php'; ?>
 <?php require __DIR__ . '/user-navbar-dialogs.php'; ?>
 </body>

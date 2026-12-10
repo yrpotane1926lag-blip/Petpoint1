@@ -13,8 +13,8 @@
     </div>
     <div data-tour-step hidden>
         <h2 tabindex="-1">Track your application</h2>
-        <p>Open My Profile and select Applications to see your status and next step. Active shows requests in progress, and Past shows completed or rejected requests.</p>
-        <a href="profile.php">Open My Profile</a>
+        <p>Continue to My Profile to see your application status and next step.</p>
+        <a class="pets-tour-continue" href="profile.php?tab=applications&amp;tour=applications">Continue to My Profile</a>
     </div>
     <div class="pets-tour-actions">
         <button type="button" data-tour-back hidden>Back</button>
