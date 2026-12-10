@@ -26,6 +26,11 @@
 .pets-help:hover,
 .pets-tour a:hover { text-decoration: underline; }
 #pet-results-heading { scroll-margin-top: 90px; }
+.pets-tour-highlight {
+    outline: 3px solid #d47808;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px #fff;
+}
 
 .pets-tour {
     position: fixed;

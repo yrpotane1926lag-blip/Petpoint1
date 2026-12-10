@@ -4,12 +4,12 @@
     <div data-tour-step>
         <h2 tabindex="-1">Find a pet</h2>
         <p>Search by name, breed, or type. Use filters to narrow the list, then select Details to learn more about a pet.</p>
-        <a href="#pet-search">Go to search</a>
+        <a href="#pet-search" data-tour-point>Go to search</a>
     </div>
     <div data-tour-step hidden>
         <h2 tabindex="-1">Apply and check the queue</h2>
         <p>Select Apply to Adopt on a pet accepting applications. The queue count shows how many applicants are waiting. The admin reviews the applications and chooses the adopter.</p>
-        <a href="#pet-results-heading">Go to pet listings</a>
+        <a href="#pet-results-heading" data-tour-point>Go to pet listings</a>
     </div>
     <div data-tour-step hidden>
         <h2 tabindex="-1">Track your application</h2>
