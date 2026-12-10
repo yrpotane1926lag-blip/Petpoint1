@@ -53,6 +53,8 @@ function isActiveForm($formName, $activeForm) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
     <link rel="stylesheet" href="site-footer.css?v=<?= filemtime(__DIR__ . '/site-footer.css') ?>">
+    <link rel="stylesheet" href="contact.css?v=<?= filemtime(__DIR__ . '/contact.css') ?>">
+    <script src="contact.js?v=<?= filemtime(__DIR__ . '/contact.js') ?>" defer></script>
     <link rel="stylesheet" href="navbar-profile.css?v=<?= filemtime(__DIR__ . '/navbar-profile.css') ?>">
     <script src="navbar-profile.js?v=<?= filemtime(__DIR__ . '/navbar-profile.js') ?>" defer></script>
 </head>
@@ -304,15 +306,7 @@ function isActiveForm($formName, $activeForm) {
             </div>
         </section>
     </div>
-    <div class="contact-modal" id="contactModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
-        <section class="contact-modal-panel">
-            <button class="contact-modal-close" type="button" aria-label="Close contact details">&times;</button>
-            <p class="contact-modal-kicker">PetPoint support</p>
-            <h2 id="contactModalTitle">Contact Us</h2>
-            <a href="mailto:<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> <?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?></a>
-            <a href="tel:<?= htmlspecialchars($contactNumber, ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> <?= htmlspecialchars($contactNumber, ENT_QUOTES, 'UTF-8') ?></a>
-        </section>
-    </div>
+    <?php require __DIR__ . '/contact-dialog.php'; ?>
     <script src="script.js?v=<?= filemtime(__DIR__ . '/script.js') ?>"></script>
     <?php if ($googleClientId !== ''): ?>
         <script src="https://accounts.google.com/gsi/client" async defer onload="initializePetPointGoogleSignIn()"></script>

@@ -17,12 +17,4 @@
         <h3>Consent</h3><p>Accepting this policy allows PetPoint to process your application information and use pet activity for recommendations as described above.</p>
     </div>
 </div>
-<div class="modal contact-modal" id="contactModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
-    <div class="modal-panel contact-modal-panel">
-        <button class="modal-close" type="button" data-close-modal aria-label="Close contact details">&times;</button>
-        <p class="policy-modal-kicker">PetPoint support</p>
-        <h2 id="contactModalTitle">Contact Us</h2>
-        <a href="mailto:<?= e($contactEmail) ?>"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Email</span> <?= e($contactEmail) ?></a>
-        <a href="tel:<?= e($contactNumber) ?>"><i class="fa-solid fa-phone" aria-hidden="true"></i><span>Phone</span> <?= e($contactNumber) ?></a>
-    </div>
-</div>
+<?php require __DIR__ . '/contact-dialog.php'; ?>

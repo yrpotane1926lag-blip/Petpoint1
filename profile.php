@@ -248,6 +248,8 @@ if ($tab === 'favorites') {
     <title>PetPoint | My Profile</title>
     <link rel="stylesheet" href="adopt.css?v=<?= filemtime(__DIR__ . '/adopt.css') ?>">
     <link rel="stylesheet" href="profile.css?v=<?= filemtime(__DIR__ . '/profile.css') ?>">
+    <link rel="stylesheet" href="contact.css?v=<?= filemtime(__DIR__ . '/contact.css') ?>">
+    <script src="contact.js?v=<?= filemtime(__DIR__ . '/contact.js') ?>" defer></script>
     <link rel="stylesheet" href="navbar-profile.css?v=<?= filemtime(__DIR__ . '/navbar-profile.css') ?>">
     <link rel="stylesheet" href="page-actions.css?v=<?= filemtime(__DIR__ . '/page-actions.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">

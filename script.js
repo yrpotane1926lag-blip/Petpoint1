@@ -99,24 +99,3 @@ policyModal?.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closePolicyModal();
 });
-
-const contactModal = document.querySelector("#contactModal");
-const contactModalClose = document.querySelector(".contact-modal-close");
-document.querySelectorAll(".open-contact-modal").forEach((link) => {
-    link.addEventListener("click", (event) => {
-        event.preventDefault();
-        contactModal?.classList.add("is-open");
-        contactModal?.setAttribute("aria-hidden", "false");
-    });
-});
-function closeContactModal() {
-    contactModal?.classList.remove("is-open");
-    contactModal?.setAttribute("aria-hidden", "true");
-}
-contactModalClose?.addEventListener("click", closeContactModal);
-contactModal?.addEventListener("click", (event) => {
-    if (event.target === contactModal) closeContactModal();
-});
-document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeContactModal();
-});

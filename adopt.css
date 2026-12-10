@@ -1269,12 +1269,6 @@ header .navbar {
 .history-list p { margin: 4px 0; font-size: 0.9rem; }
 @media screen and (max-width: 560px) { .favorite-card { grid-template-columns: 1fr; } .favorite-card img { height: 170px; } .pet-actions-three { grid-template-columns: 1fr; } .btn-favorite { width: 100%; } }
 
-.contact-modal-panel a i { width: 18px; margin-right: 7px; color: var(--secondary-color); }
-.contact-modal-panel a span { display: inline-block; min-width: 48px; font-weight: 700; }
-.contact-modal-panel { display: grid; gap: 12px; }
-.contact-modal-panel h2 { margin: 0 0 4px; }
-.contact-modal-panel a { display: block; color: var(--primary-color); overflow-wrap: anywhere; }
-.contact-modal-panel a:hover { color: #a85400; }
 @media screen and (max-width: 560px) {
     .details-list { grid-template-columns: 1fr; }
     .details-actions { bottom: -20px; align-items: stretch; flex-direction: column; gap: 10px; }

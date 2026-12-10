@@ -1,3 +1,3 @@
 <?php
-$contactEmail = 'yrpotane1926lag@student.fatima.edu.ph';
+$contactEmail = 'petpointadmin@gmail.com';
 $contactNumber = '09123456789';

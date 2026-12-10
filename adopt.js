@@ -18,7 +18,6 @@ const detailsAdoptButton = document.querySelector("#detailsAdoptButton");
 const detailsApplicationLink = document.querySelector("#detailsApplicationLink");
 const policyModal = document.querySelector("#policyModal");
 const privacyModal = document.querySelector("#privacyModal");
-const contactModal = document.querySelector("#contactModal");
 const policyTriggers = new WeakMap();
 
 function syncOtherAnswer(select) {
@@ -104,13 +103,6 @@ document.querySelectorAll(".open-policy-modal").forEach((link) => {
         policyTriggers.set(modal, link);
         openModal(modal);
         modal.querySelector("[data-close-modal]")?.focus();
-    });
-});
-
-document.querySelectorAll(".open-contact-modal").forEach((link) => {
-    link.addEventListener("click", (event) => {
-        event.preventDefault();
-        openModal(contactModal);
     });
 });
 
