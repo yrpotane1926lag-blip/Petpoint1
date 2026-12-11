@@ -7,21 +7,26 @@
 
         const data = JSON.parse(chartData.textContent);
         const { statusLabels, statusValues, typeLabels, typeValues, monthlyLabels, monthlyValues } = data;
-        const palette = ['#f3961c', '#3b141c', '#3b82f6', '#16a34a', '#9333ea'];
+        const chart = (id, configuration) => {
+            const canvas = document.getElementById(id);
+            if (canvas) new Chart(canvas, configuration);
+        };
+        const palette = { Available: '#218051', Pending: '#c47113', Reserved: '#2563a6', Adopted: '#654599' };
+        const countAxis = { beginAtZero: true, suggestedMax: 1, ticks: { precision: 0 } };
 
-        new Chart(document.querySelector('#availabilityChart'), {
+        chart('availabilityChart', {
             type: 'doughnut',
-            data: { labels: statusLabels, datasets: [{ data: statusValues, backgroundColor: palette, borderWidth: 0 }] },
+            data: { labels: statusLabels, datasets: [{ data: statusValues, backgroundColor: statusLabels.map((label) => palette[label] ?? '#626b78'), borderWidth: 0 }] },
             options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
         });
 
-        new Chart(document.querySelector('#petTypeChart'), {
+        chart('petTypeChart', {
             type: 'bar',
             data: { labels: typeLabels, datasets: [{ label: 'Pets', data: typeValues, backgroundColor: '#f3961c', borderRadius: 6 }] },
-            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { display: false } } }
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: countAxis }, plugins: { legend: { display: false } } }
         });
 
-        new Chart(document.querySelector('#applicationOutcomesChart'), {
+        chart('applicationOutcomesChart', {
             type: 'bar',
             data: {
                 labels: data.outcomeLabels,
@@ -36,15 +41,27 @@
                 indexAxis: 'y',
                 responsive: true,
                 maintainAspectRatio: false,
-                scales: { x: { beginAtZero: true, suggestedMax: 1, ticks: { precision: 0 } } },
+                scales: { x: countAxis },
                 plugins: { legend: { display: false } }
             }
         });
 
-        new Chart(document.querySelector('#monthlyApplicationsChart'), {
+        chart('monthlyApplicationsChart', {
             type: 'line',
-            data: { labels: monthlyLabels, datasets: [{ label: 'Applications', data: monthlyValues, borderColor: '#3b141c', backgroundColor: 'rgba(243, 150, 28, 0.2)', fill: true, tension: 0.3, pointBackgroundColor: '#f3961c', pointRadius: 5 }] },
-            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+            data: { labels: monthlyLabels, datasets: [
+                { label: 'Applications submitted', data: monthlyValues, borderColor: '#a85e04', backgroundColor: '#a85e04', pointRadius: 4 },
+                { label: 'Adoptions completed', data: data.monthlyCompletions, borderColor: '#218051', backgroundColor: '#218051', pointRadius: 4, borderDash: [6, 4] }
+            ] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: countAxis }, plugins: { legend: { position: 'bottom' } } }
+        });
+
+        chart('demandChart', {
+            type: 'bar',
+            data: { labels: data.demandLabels, datasets: [
+                { label: 'Applications', data: data.demandApplications, backgroundColor: '#a85e04', borderRadius: 4 },
+                { label: 'Completed', data: data.demandCompletions, backgroundColor: '#218051', borderRadius: 4 }
+            ] },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: countAxis }, plugins: { legend: { position: 'bottom' } } }
         });
     }
 

@@ -528,23 +528,8 @@ $approvedAdoptions = $applicationCounts['Approved'] ?? 0;
 $rejectedAdoptions = $applicationCounts['Rejected'] ?? 0;
 $totalUsers = (int) ($conn->query("SELECT COUNT(*) AS total FROM users")->fetch_assoc()['total'] ?? 0);
 elseif ($adminView === 'analysis'):
-$outcomeLabels = [...$statusOptions, 'Withdrawn'];
-$outcomeCounts = array_map(static fn ($status) => $applicationCounts[$status] ?? 0, $outcomeLabels);
-$outcomeSummary = implode(', ', array_map(
-    static fn ($status, $count) => "{$status}: {$count}", $outcomeLabels, $outcomeCounts
-));
-$statusRows = resultRows($conn->query("SELECT status AS label, COUNT(*) AS total FROM pets GROUP BY status ORDER BY total DESC"));
-$genderRows = resultRows($conn->query("SELECT gender AS label, COUNT(*) AS total FROM pets GROUP BY gender ORDER BY total DESC"));
-$typeRows = resultRows($conn->query("SELECT type AS label, COUNT(*) AS total FROM pets GROUP BY type ORDER BY total DESC"));
-$monthlyRows = resultRows($conn->query("SELECT DATE_FORMAT(created_at, '%Y-%m') AS label, COUNT(*) AS total FROM adoption_applications GROUP BY DATE_FORMAT(created_at, '%Y-%m') ORDER BY label DESC LIMIT 6"));
-$mostAdoptedRows = resultRows($conn->query("SELECT p.name, p.type, p.breed, p.gender, COUNT(aa.id) AS total FROM pets p LEFT JOIN adoption_applications aa ON aa.pet_id = p.id AND aa.status = 'Completed' GROUP BY p.id, p.name, p.type, p.breed, p.gender ORDER BY total DESC, p.name ASC LIMIT 5"));
-$chartStatusLabels = array_column($statusRows, 'label');
-$chartStatusValues = array_map('intval', array_column($statusRows, 'total'));
-$chartTypeLabels = array_column($typeRows, 'label');
-$chartTypeValues = array_map('intval', array_column($typeRows, 'total'));
-$chartMonthlyRows = array_reverse($monthlyRows);
-$chartMonthlyLabels = array_column($chartMonthlyRows, 'label');
-$chartMonthlyValues = array_map('intval', array_column($chartMonthlyRows, 'total'));
+require_once __DIR__ . '/admin-analytics.php';
+$analytics = adminAnalyticsData($conn, $applicationCounts, [...$statusOptions, 'Withdrawn']);
 endif;
 $addPetUrl = adminListUrl($listQuery, 'pet-form');
 $petListUrl = adminListUrl($listQuery, 'pets');
@@ -583,22 +568,7 @@ $petListUrl = adminListUrl($listQuery, 'pets');
         </div>
 
         <?php elseif ($adminView === 'analysis'): ?>
-        <section class="analysis-section" id="analysis">
-            <header class="admin-view-header">
-                <h1>Data Analytics</h1>
-                <a class="btn-add" href="admin.php?export=applications">Download Applications</a>
-            </header>
-            <div class="analysis-grid">
-                <div class="analysis-card"><h3>Pet Availability</h3><?php foreach ($statusRows as $row): ?><div class="metric-row"><span><?= e($row['label']) ?></span><strong><?= (int) $row['total'] ?></strong></div><?php endforeach; ?></div>
-                <div class="analysis-card"><h3>Gender Count</h3><?php foreach ($genderRows as $row): ?><div class="metric-row"><span><?= e($row['label']) ?></span><strong><?= (int) $row['total'] ?></strong></div><?php endforeach; ?></div>
-                <div class="analysis-card"><h3>Pet Type Count</h3><?php foreach ($typeRows as $row): ?><div class="metric-row"><span><?= e($row['label']) ?></span><strong><?= (int) $row['total'] ?></strong></div><?php endforeach; ?></div>
-                <div class="analysis-card chart-card"><h3>Pet Availability</h3><canvas id="availabilityChart" aria-label="Pet availability chart"></canvas></div>
-                <div class="analysis-card chart-card"><h3>Pets by Type</h3><canvas id="petTypeChart" aria-label="Pets by type bar graph"></canvas></div>
-                <div class="analysis-card chart-card"><h3>Application Outcomes</h3><canvas id="applicationOutcomesChart" role="img" aria-label="<?= e($outcomeSummary) ?>"><?= e($outcomeSummary) ?></canvas></div>
-                <div class="analysis-card chart-card wide-analysis"><h3>Monthly Applications</h3><canvas id="monthlyApplicationsChart" aria-label="Monthly adoption applications line graph"></canvas></div>
-                <div class="analysis-card wide-analysis"><h3>Most Adopted Pets</h3><div class="admin-table-scroll adoption-summary" tabindex="0" role="region" aria-label="Most adopted pets"><table class="mini-table"><thead><tr><th>Pet</th><th>Type</th><th>Gender</th><th>Completed</th></tr></thead><tbody><?php foreach ($mostAdoptedRows as $row): ?><tr><td><strong><?= e($row['name']) ?></strong><br><?= e($row['breed']) ?></td><td><?= e($row['type']) ?></td><td><?= e($row['gender']) ?></td><td><?= (int) $row['total'] ?></td></tr><?php endforeach; ?></tbody></table></div></div>
-            </div>
-        </section>
+        <?php require __DIR__ . '/admin-analytics-view.php'; ?>
 
         <?php elseif ($adminView === 'pet-form'): ?>
         <section class="form-container" id="pet-form" aria-labelledby="pet-form-title">
@@ -859,18 +829,6 @@ $petListUrl = adminListUrl($listQuery, 'pets');
             <?php endif; ?>
             <?php renderAdminPagination($listQuery, 'users', 'user_page', $userTotal, 'accounts'); ?>
         </section>
-        <?php endif; ?>
-        <?php if ($adminView === 'analysis'): ?>
-        <script id="admin-chart-data" type="application/json"><?= json_encode([
-            'statusLabels' => $chartStatusLabels,
-            'statusValues' => $chartStatusValues,
-            'typeLabels' => $chartTypeLabels,
-            'typeValues' => $chartTypeValues,
-            'monthlyLabels' => $chartMonthlyLabels,
-            'monthlyValues' => $chartMonthlyValues,
-            'outcomeLabels' => $outcomeLabels,
-            'outcomeCounts' => $outcomeCounts,
-        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
         <?php endif; ?>
     </main>
 </div>

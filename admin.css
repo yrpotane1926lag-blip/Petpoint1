@@ -198,8 +198,9 @@
         }
 
         .analysis-section h2 {
-            margin: 0 0 20px;
+            margin: 0 0 12px;
             color: var(--primary-color);
+            font-size: 1.15rem;
         }
 
         .analysis-grid {
@@ -221,21 +222,27 @@
             font-size: 1rem;
         }
 
-.chart-card {
-    min-height: 300px;
-}
-
-.chart-card canvas {
-    max-height: 240px;
-}
-
-.chart-card.wide-analysis {
-    min-height: 340px;
-}
-
-.chart-card.wide-analysis canvas {
-    max-height: 280px;
-}
+.analytics-summary, .analytics-insights dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px 22px; margin: 0; }
+.analytics-summary { padding-block: 16px; border-block: 1px solid #e9dfdc; }
+.analytics-summary dt, .analytics-insights dt { color: var(--primary-color); font-weight: 700; }
+.analytics-summary dd, .analytics-insights dd { margin: 4px 0 0; }
+.analytics-summary dd { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.analytics-summary dd small, .analytics-queue-table th small { display: block; margin-top: 3px; color: var(--text-light); font-size: 0.82rem; font-weight: 400; }
+.analytics-insights, .analytics-group { margin-top: 24px; }
+.analytics-insights dd, .analytics-note, .analytics-empty { color: var(--text-light); font-size: 0.9rem; line-height: 1.55; }
+.analytics-note { margin: 0 0 12px; }
+.analytics-group .admin-view-header h2 { margin: 0; }
+.analytics-chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.analytics-chart-grid .analysis-card { min-width: 0; }
+.analytics-chart { position: relative; height: 272px; }
+.analytics-chart-wide { height: 300px; }
+.analytics-data { margin-top: 12px; font-size: 0.88rem; overflow-wrap: anywhere; }
+.analytics-data summary { cursor: pointer; color: var(--primary-color); font-weight: 600; }
+.analytics-data .mini-table { margin-top: 8px; }
+.analytics-queue-table { border: 1px solid #e9dfdc; border-radius: 8px; }
+.analytics-queue-table th[scope="row"] { color: var(--text-dark); text-transform: none; }
+@media (max-width: 780px) { .analytics-chart-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 440px) { .analytics-chart-grid .analysis-card { padding: 12px; } .analytics-data .mini-table :is(th, td) { padding-inline: 4px; } }
 
         .metric-row {
             display: flex;
